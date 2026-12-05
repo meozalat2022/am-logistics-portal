@@ -1,0 +1,337 @@
+
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";import {
+  ArrowLeft,
+  Plus,
+  Save,
+  BriefcaseBusiness,
+} from "lucide-react";
+
+import CustomerSelector from "@/components/CustomerSelector";
+import OperationServiceForm from "@/components/OperationServiceForm";
+
+function createEmptyService() {
+  return {
+    serviceType: "",
+    transportMode: "NOT_APPLICABLE",
+    status: "PENDING",
+    assignedToId: "",
+    origin: "",
+    destination: "",
+    carrier: "",
+    agent: "",
+    bookingNumber: "",
+    containerNumber: "",
+    etd: "",
+    eta: "",
+    revenue: "",
+    cost: "",
+    currency: "USD",
+    notes: "",
+  };
+}
+
+export default function NewOperationClient() {
+    const router = useRouter();
+  const [customer, setCustomer] = useState(null);
+  const [reference, setReference] = useState("");
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [notes, setNotes] = useState("");
+
+  const [services, setServices] = useState([
+    createEmptyService(),
+  ]);
+
+  const [users, setUsers] = useState([]);
+
+  const [isSaving, setIsSaving] = useState(false);
+const [formError, setFormError] = useState("");
+
+  useEffect(() => {
+  async function fetchUsers() {
+    try {
+      const response = await fetch("/api/users");
+
+      if (!response.ok) {
+        throw new Error("Failed to load employees.");
+      }
+
+      const data = await response.json();
+      setUsers(data.users || []);
+    } catch (error) {
+      console.error("Error loading employees:", error);
+    }
+  }
+
+  fetchUsers();
+}, []);
+
+  function addService() {
+    setServices((current) => [
+      ...current,
+      createEmptyService(),
+    ]);
+  }
+
+  function updateService(index, updatedService) {
+    setServices((current) =>
+      current.map((service, i) =>
+        i === index ? updatedService : service
+      )
+    );
+  }
+
+  function removeService(index) {
+    setServices((current) =>
+      current.filter((_, i) => i !== index)
+    );
+  }
+
+
+async function handleSubmit() {
+  setFormError("");
+
+  if (!reference.trim()) {
+    setFormError("Please enter an operation reference.");
+    return;
+  }
+
+  if (!customer?.id) {
+    setFormError("Please select a customer.");
+    return;
+  }
+
+  if (services.length === 0 || services.some((service) => !service.serviceType)) {
+    setFormError("Please select a service type for every service.");
+    return;
+  }
+
+  for (let i = 0; i < services.length; i++) {
+    const service = services[i];
+
+    if (service.etd && service.eta && new Date(service.eta) < new Date(service.etd)) {
+      setFormError(`Service ${i + 1}: ETA cannot be earlier than ETD.`);
+      return;
+    }
+  }
+
+  setIsSaving(true);
+
+  try {
+    const payload = {
+      reference: reference.trim(),
+      customerId: customer.id,
+      title: title.trim(),
+      description: description.trim(),
+      notes: notes.trim(),
+      services: services.map((service) => ({
+        serviceType: service.serviceType,
+        assignedToId: service.assignedToId || null,
+        origin: service.origin,
+        destination: service.destination,
+        carrier: service.carrier,
+        agent: service.agent,
+        bookingNumber: service.bookingNumber,
+        containerNumber: service.containerNumber,
+        etd: service.etd || null,
+        eta: service.eta || null,
+        revenue: service.revenue || null,
+        cost: service.cost || null,
+        currency: service.currency,
+        notes: service.notes,
+      })),
+    };
+
+    const response = await fetch("/api/operations", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "Failed to create operation.");
+    }
+
+    router.push("/operations");
+    router.refresh();
+  } catch (error) {
+    setFormError(error.message || "An unexpected error occurred.");
+  } finally {
+    setIsSaving(false);
+  }
+}
+
+
+  return (
+    <div className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+      <div className="flex items-center gap-3">
+        <Link
+          href="/operations"
+          className="rounded-lg border border-gray-200 p-2 text-gray-600 hover:bg-gray-50"
+        >
+          <ArrowLeft size={19} />
+        </Link>
+
+        <div>
+          <h1 className="text-2xl font-bold text-[#062F5B]">
+            New Operation
+          </h1>
+          <p className="mt-1 text-sm text-gray-500">
+            Create a customer operation and add its required services.
+          </p>
+        </div>
+      </div>
+
+      <section className="rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div className="border-b border-gray-100 px-5 py-4">
+          <h2 className="font-semibold text-gray-800">
+            Operation Information
+          </h2>
+          <p className="mt-1 text-sm text-gray-500">
+            Enter the general information for this operation.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-5 p-5 md:grid-cols-2">
+          <div>
+            <label className="mb-2 block text-sm font-medium text-gray-700">
+              Operation Reference <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              value={reference}
+              onChange={(event) => setReference(event.target.value)}
+              placeholder="e.g. AM-2026-001"
+              maxLength={50}
+              className="w-full rounded-lg border border-gray-300 px-3 py-3 text-sm outline-none focus:border-[#062F5B]"
+            />
+          </div>
+
+          <CustomerSelector
+            value={customer?.id || ""}
+            onChange={setCustomer}
+          />
+
+          <div className="md:col-span-2">
+            <label className="mb-2 block text-sm font-medium text-gray-700">
+              Operation Title
+            </label>
+            <input
+              type="text"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              placeholder="e.g. Import shipment for ABC Trading"
+              maxLength={200}
+              className="w-full rounded-lg border border-gray-300 px-3 py-3 text-sm outline-none focus:border-[#062F5B]"
+            />
+          </div>
+
+          <div>
+            <label className="mb-2 block text-sm font-medium text-gray-700">
+              Description
+            </label>
+            <textarea
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              rows={4}
+              placeholder="Brief description of this operation..."
+              className="w-full rounded-lg border border-gray-300 px-3 py-3 text-sm outline-none focus:border-[#062F5B]"
+            />
+          </div>
+
+          <div>
+            <label className="mb-2 block text-sm font-medium text-gray-700">
+              Internal Notes
+            </label>
+            <textarea
+              value={notes}
+              onChange={(event) => setNotes(event.target.value)}
+              rows={4}
+              placeholder="Internal notes for the operations team..."
+              className="w-full rounded-lg border border-gray-300 px-3 py-3 text-sm outline-none focus:border-[#062F5B]"
+            />
+          </div>
+        </div>
+      </section>
+
+      <section className="space-y-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="flex items-center gap-2">
+              <BriefcaseBusiness size={19} className="text-[#062F5B]" />
+              <h2 className="text-lg font-semibold text-gray-800">
+                Operation Services
+              </h2>
+              <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700">
+                {services.length}
+              </span>
+            </div>
+            <p className="mt-1 text-sm text-gray-500">
+              Add all services included in this customer operation.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={addService}
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#062F5B] px-4 py-2.5 text-sm font-semibold text-[#062F5B] hover:bg-blue-50"
+          >
+            <Plus size={17} />
+            Add Service
+          </button>
+        </div>
+
+        {services.map((service, index) => (
+          <OperationServiceForm
+            key={index}
+            service={service}
+            index={index}
+            users={users}
+            onChange={(updatedService) =>
+              updateService(index, updatedService)
+            }
+            onRemove={() => removeService(index)}
+          />
+        ))}
+      </section>
+
+      {formError && (
+  <div
+    role="alert"
+    className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+  >
+    {formError}
+  </div>
+)}
+
+      <div className="flex justify-end gap-3">
+        <Link
+          href="/operations"
+          className="rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+        >
+          Cancel
+        </Link>
+
+        
+<button
+  type="button"
+  onClick={handleSubmit}
+  disabled={isSaving}
+  className="inline-flex items-center gap-2 rounded-lg bg-[#F97808] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#e66d05] disabled:cursor-not-allowed disabled:opacity-60"
+>
+  <Save size={17} />
+  {isSaving ? "Saving..." : "Save Operation"}
+</button>
+
+      </div>
+    </div>
+  );
+}

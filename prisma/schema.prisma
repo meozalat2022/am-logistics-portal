@@ -1,0 +1,248 @@
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  OPERATIONS_MANAGER
+  OPERATIONS_SPECIALIST
+  SALES_EXECUTIVE
+  FINANCE
+  VIEWER
+}
+
+enum ShipmentMode {
+  SEA
+  AIR
+  LAND
+}
+
+enum ShipmentStatus {
+  DRAFT
+  BOOKED
+  IN_TRANSIT
+  ARRIVED
+  CUSTOMS_CLEARANCE
+  OUT_FOR_DELIVERY
+  DELIVERED
+  ON_HOLD
+  CANCELLED
+}
+
+enum OperationStatus {
+  OPEN
+  IN_PROGRESS
+  COMPLETED
+  ON_HOLD
+  CANCELLED
+}
+
+enum ServiceType {
+  FCL
+  LCL
+  AIR_FREIGHT
+  LAND_TRANSPORTATION
+  CUSTOMS_CLEARANCE
+  IOR
+}
+
+enum TransportMode {
+  SEA
+  AIR
+  LAND
+  NOT_APPLICABLE
+}
+
+enum ServiceStatus {
+  PENDING
+  BOOKED
+  IN_PROGRESS
+  ARRIVED
+  CUSTOMS_CLEARANCE
+  OUT_FOR_DELIVERY
+  COMPLETED
+  ON_HOLD
+  CANCELLED
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      UserRole @default(VIEWER)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  shipmentsCreated Shipment[]             @relation("ShipmentCreator")
+  statusChanges    ShipmentStatusHistory[]
+
+  operationsCreated Operation[] @relation("OperationCreator")
+  assignedServices  OperationService[] @relation("ServiceAssignee")
+  serviceStatusChanges ServiceStatusHistory[] @relation("ServiceStatusChanger")
+}
+
+model Customer {
+  id          String   @id @default(cuid())
+  companyName String
+  address     String?
+  country     String?
+  taxNumber   String?
+  website     String?
+  notes       String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  contacts   CustomerContact[]
+  shipments  Shipment[]
+  operations Operation[]
+}
+
+model CustomerContact {
+  id          String   @id @default(cuid())
+  customerId  String
+  fullName    String
+  jobTitle    String?
+  department  String?
+  email       String?
+  phone       String?
+  mobile      String?
+  whatsapp    String?
+  notes       String?
+  isPrimary   Boolean  @default(false)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId])
+  @@index([email])
+}
+
+model Operation {
+  id          String          @id @default(cuid())
+  reference   String          @unique
+  customerId  String
+  createdById String
+  title       String?
+  status      OperationStatus @default(OPEN)
+  description String?
+  notes       String?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  customer  Customer          @relation(fields: [customerId], references: [id])
+  createdBy User              @relation("OperationCreator", fields: [createdById], references: [id])
+  services  OperationService[]
+
+  @@index([customerId])
+  @@index([status])
+  @@index([createdById])
+  @@index([createdAt])
+}
+
+model OperationService {
+  id              String        @id @default(cuid())
+  operationId     String
+  serviceType     ServiceType
+  transportMode   TransportMode @default(NOT_APPLICABLE)
+  status          ServiceStatus @default(PENDING)
+  assignedToId    String?
+
+  origin          String?
+  destination     String?
+  carrier         String?
+  agent           String?
+  bookingNumber   String?
+  containerNumber String?
+
+  etd             DateTime?
+  eta             DateTime?
+
+  revenue         Decimal? @db.Decimal(12, 2)
+  cost            Decimal? @db.Decimal(12, 2)
+  currency        String   @default("USD")
+  
+
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  isArchived Boolean   @default(false)
+archivedAt DateTime?
+
+  operation       Operation             @relation(fields: [operationId], references: [id], onDelete: Cascade)
+  assignedTo      User?                 @relation("ServiceAssignee", fields: [assignedToId], references: [id])
+  statusHistory   ServiceStatusHistory[]
+
+  @@index([operationId])
+  @@index([serviceType])
+  @@index([status])
+  @@index([assignedToId])
+  @@index([etd])
+  @@index([eta])
+}
+
+model ServiceStatusHistory {
+  id          String        @id @default(cuid())
+  serviceId   String
+  status      ServiceStatus
+  note        String?
+  changedById String
+  changedAt   DateTime      @default(now())
+
+  service   OperationService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  changedBy User             @relation("ServiceStatusChanger", fields: [changedById], references: [id])
+
+  @@index([serviceId])
+  @@index([changedAt])
+}
+
+// Legacy shipment models retained temporarily for a safe transition.
+
+model Shipment {
+  id              String         @id @default(cuid())
+  reference       String         @unique
+  customerId      String
+  createdById     String
+  mode            ShipmentMode
+  status          ShipmentStatus @default(DRAFT)
+  origin          String
+  destination     String
+  carrier         String?
+  agent           String?
+  bookingNumber   String?
+  containerNumber String?
+  etd             DateTime?
+  eta             DateTime?
+  revenue         Decimal?       @db.Decimal(12, 2)
+  cost            Decimal?       @db.Decimal(12, 2)
+  currency        String         @default("USD")
+  notes           String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  customer      Customer                 @relation(fields: [customerId], references: [id])
+  createdBy     User                     @relation("ShipmentCreator", fields: [createdById], references: [id])
+  statusHistory ShipmentStatusHistory[]
+}
+
+model ShipmentStatusHistory {
+  id          String         @id @default(cuid())
+  shipmentId  String
+  status      ShipmentStatus
+  note        String?
+  changedById String
+  changedAt   DateTime       @default(now())
+
+  shipment  Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  changedBy User     @relation(fields: [changedById], references: [id])
+}

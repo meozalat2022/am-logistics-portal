@@ -1,0 +1,262 @@
+
+import { NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+
+// export const dynamic = "force-dynamic";
+
+const allowedRoles = [
+  "SUPER_ADMIN",
+  "OPERATIONS_MANAGER",
+  "OPERATIONS_SPECIALIST",
+  "SALES_EXECUTIVE",
+];
+
+const transportModes = {
+  FCL: "SEA",
+  LCL: "SEA",
+  AIR_FREIGHT: "AIR",
+  LAND_TRANSPORTATION: "LAND",
+  CUSTOMS_CLEARANCE: "NOT_APPLICABLE",
+  IOR: "NOT_APPLICABLE",
+};
+
+const validCurrencies = [
+  "USD", "EUR", "EGP", "GBP", "AED", "SAR", "CNY",
+];
+
+function optionalText(value, field, maxLength) {
+  if (value === undefined || value === null || value === "") {
+    return null;
+  }
+
+  if (typeof value !== "string") {
+    throw new Error(`${field} must be text.`);
+  }
+
+  const trimmed = value.trim();
+
+  if (trimmed.length > maxLength) {
+    throw new Error(`${field} cannot exceed ${maxLength} characters.`);
+  }
+
+  return trimmed || null;
+}
+
+function validDate(value, field) {
+  if (value === undefined || value === null || value === "") {
+    return null;
+  }
+
+  if (typeof value !== "string") {
+    throw new Error(`${field} must be a valid date.`);
+  }
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    throw new Error(`${field} must be a valid date.`);
+  }
+
+  return date;
+}
+
+function validAmount(value, field) {
+  if (value === undefined || value === null || value === "") {
+    return null;
+  }
+
+  const amountString = String(value).trim();
+
+  if (!/^\d+(\.\d{1,2})?$/.test(amountString)) {
+    throw new Error(
+      `${field} must be a non-negative amount with up to 2 decimal places.`
+    );
+  }
+
+  const amount = Number(amountString);
+
+  if (!Number.isFinite(amount) || amount > 9999999999.99) {
+    throw new Error(`${field} is outside the permitted range.`);
+  }
+
+  return amount.toFixed(2);
+}
+
+export async function POST(request, { params }) {
+  try {
+    const session = await getServerSession(authOptions);
+
+    if (!session?.user) {
+      return NextResponse.json(
+        { error: "Unauthorized." },
+        { status: 401 }
+      );
+    }
+
+    if (!allowedRoles.includes(session.user.role)) {
+      return NextResponse.json(
+        { error: "You do not have permission to add services." },
+        { status: 403 }
+      );
+    }
+
+    const { id } = await params;
+
+    let body;
+
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: "Request body must contain valid JSON." },
+        { status: 400 }
+      );
+    }
+
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json(
+        { error: "Invalid request body." },
+        { status: 400 }
+      );
+    }
+
+    const operation = await prisma.operation.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+
+    if (!operation) {
+      return NextResponse.json(
+        { error: "Operation not found." },
+        { status: 404 }
+      );
+    }
+
+    const serviceTypes = Object.keys(transportModes);
+
+    if (!serviceTypes.includes(body.serviceType)) {
+      return NextResponse.json(
+        { error: "A valid service type is required." },
+        { status: 400 }
+      );
+    }
+
+    try {
+      const assignedToId = optionalText(
+        body.assignedToId,
+        "Assigned employee",
+        100
+      );
+
+      if (assignedToId) {
+        const employee = await prisma.user.findFirst({
+          where: {
+            id: assignedToId,
+            isActive: true,
+            role: { in: allowedRoles },
+          },
+          select: { id: true },
+        });
+
+        if (!employee) {
+          throw new Error(
+            "Assigned employee is invalid, inactive, or not eligible."
+          );
+        }
+      }
+
+      const etd = validDate(body.etd, "ETD");
+      const eta = validDate(body.eta, "ETA");
+
+      if (etd && eta && eta < etd) {
+        throw new Error("ETA cannot be earlier than ETD.");
+      }
+
+      const currency = (
+        optionalText(body.currency ?? "USD", "Currency", 3) || "USD"
+      ).toUpperCase();
+
+      if (!validCurrencies.includes(currency)) {
+        throw new Error("Unsupported currency.");
+      }
+
+      const serviceData = {
+        operationId: id,
+        serviceType: body.serviceType,
+        transportMode: transportModes[body.serviceType],
+        status: "PENDING",
+        assignedToId,
+        origin: optionalText(body.origin, "Origin", 255),
+        destination: optionalText(body.destination, "Destination", 255),
+        carrier: optionalText(body.carrier, "Carrier", 255),
+        agent: optionalText(body.agent, "Agent", 255),
+        bookingNumber: optionalText(body.bookingNumber, "Booking number", 100),
+        containerNumber: optionalText(
+          body.containerNumber,
+          "Container number",
+          100
+        ),
+        etd,
+        eta,
+        revenue: validAmount(body.revenue, "Revenue"),
+        cost: validAmount(body.cost, "Cost"),
+        currency,
+        notes: optionalText(body.notes, "Notes", 2000),
+      };
+
+      const service = await prisma.$transaction(async (tx) => {
+        const created = await tx.operationService.create({
+          data: serviceData,
+        });
+
+        await tx.serviceStatusHistory.create({
+          data: {
+            serviceId: created.id,
+            status: "PENDING",
+            note: "Service created.",
+            changedById: session.user.id,
+          },
+        });
+
+        return tx.operationService.findUnique({
+          where: { id: created.id },
+          include: {
+            assignedTo: {
+              select: { id: true, name: true, email: true },
+            },
+            statusHistory: {
+              include: {
+                changedBy: {
+                  select: { id: true, name: true },
+                },
+              },
+              orderBy: { changedAt: "desc" },
+            },
+          },
+        });
+      });
+
+      return NextResponse.json(
+        {
+          message: "Service added successfully.",
+          service,
+        },
+        { status: 201 }
+      );
+    } catch (error) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: 400 }
+      );
+    }
+  } catch (error) {
+    console.error("POST operation service error:", error);
+
+    return NextResponse.json(
+      { error: "Failed to add service." },
+      { status: 500 }
+    );
+  }
+}

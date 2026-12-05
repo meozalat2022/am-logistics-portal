@@ -1,0 +1,190 @@
+import { NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+
+const allowedRoles = [
+  "SUPER_ADMIN",
+  "OPERATIONS_SPECIALIST",
+];
+
+const validStatuses = [
+  "OPEN",
+  "IN_PROGRESS",
+  "COMPLETED",
+  "ON_HOLD",
+  "CANCELLED",
+];
+
+function optionalText(value, field, maxLength) {
+  if (typeof value !== "string") {
+    throw new Error(`${field} must be text.`);
+  }
+
+  const trimmed = value.trim();
+
+  if (trimmed.length > maxLength) {
+    throw new Error(`${field} cannot exceed ${maxLength} characters.`);
+  }
+
+  return trimmed || null;
+}
+
+export async function PATCH(request, { params }) {
+  try {
+    const session = await getServerSession(authOptions);
+
+    if (!session?.user) {
+      return NextResponse.json(
+        { error: "Unauthorized." },
+        { status: 401 }
+      );
+    }
+
+    if (!allowedRoles.includes(session.user.role)) {
+      return NextResponse.json(
+        { error: "You do not have permission to update operations." },
+        { status: 403 }
+      );
+    }
+
+    const { id } = await params;
+
+    let body;
+
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: "Request body must contain valid JSON." },
+        { status: 400 }
+      );
+    }
+
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json(
+        { error: "Invalid request body." },
+        { status: 400 }
+      );
+    }
+
+    const existing = await prisma.operation.findUnique({
+      where: { id },
+      select: { id: true, reference: true },
+    });
+
+    if (!existing) {
+      return NextResponse.json(
+        { error: "Operation not found." },
+        { status: 404 }
+      );
+    }
+
+    const data = {};
+
+    try {
+      if (Object.hasOwn(body, "reference")) {
+        if (
+          typeof body.reference !== "string" ||
+          !body.reference.trim() ||
+          body.reference.trim().length > 50
+        ) {
+          throw new Error(
+            "A valid operation reference is required (maximum 50 characters)."
+          );
+        }
+
+        data.reference = body.reference.trim();
+      }
+
+      if (Object.hasOwn(body, "customerId")) {
+        if (
+          typeof body.customerId !== "string" ||
+          !body.customerId.trim()
+        ) {
+          throw new Error("A valid customer is required.");
+        }
+
+        const customer = await prisma.customer.findUnique({
+          where: { id: body.customerId.trim() },
+          select: { id: true, isActive: true },
+        });
+
+        if (!customer || !customer.isActive) {
+          throw new Error("Customer does not exist or is inactive.");
+        }
+
+        data.customerId = customer.id;
+      }
+
+      if (Object.hasOwn(body, "title")) {
+        data.title =
+          body.title === null || body.title === ""
+            ? null
+            : optionalText(body.title, "Title", 255);
+      }
+
+      if (Object.hasOwn(body, "description")) {
+        data.description =
+          body.description === null || body.description === ""
+            ? null
+            : optionalText(body.description, "Description", 2000);
+      }
+
+      if (Object.hasOwn(body, "notes")) {
+        data.notes =
+          body.notes === null || body.notes === ""
+            ? null
+            : optionalText(body.notes, "Notes", 5000);
+      }
+
+      if (Object.hasOwn(body, "status")) {
+        if (!validStatuses.includes(body.status)) {
+          throw new Error("Invalid operation status.");
+        }
+
+        data.status = body.status;
+      }
+    } catch (error) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: 400 }
+      );
+    }
+
+    if (Object.keys(data).length === 0) {
+      return NextResponse.json(
+        { error: "No valid fields were provided for updating." },
+        { status: 400 }
+      );
+    }
+
+    const updated = await prisma.operation.update({
+      where: { id },
+      data,
+      include: {
+        customer: true,
+        services: true,
+      },
+    });
+
+    return NextResponse.json({
+      message: "Operation updated successfully.",
+      operation: updated,
+    });
+  } catch (error) {
+    console.error("PATCH operation error:", error);
+
+    if (error.code === "P2002") {
+      return NextResponse.json(
+        { error: "This operation reference already exists." },
+        { status: 409 }
+      );
+    }
+
+    return NextResponse.json(
+      { error: "Failed to update operation." },
+      { status: 500 }
+    );
+  }
+}
