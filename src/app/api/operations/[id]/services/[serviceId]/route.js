@@ -4,12 +4,9 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
-
 const allowedRoles = [
   "SUPER_ADMIN",
-  "OPERATIONS_MANAGER",
   "OPERATIONS_SPECIALIST",
-  "SALES_EXECUTIVE",
 ];
 
 const validStatuses = [
@@ -136,12 +133,12 @@ export async function PATCH(request, { params }) {
       );
     }
 
- const existing = await prisma.operationService.findFirst({
-  where: {
-    id: serviceId,
-    operationId: id,
-    isArchived: false,
-  },
+    const existing = await prisma.operationService.findFirst({
+      where: {
+        id: serviceId,
+        operationId: id,
+        isArchived: false,
+      },
       select: {
         id: true,
         status: true,
@@ -263,12 +260,29 @@ export async function PATCH(request, { params }) {
       Object.hasOwn(body, "status") &&
       body.status !== existing.status;
 
- if (Object.keys(data).length === 0 && !statusChanged) {
-  return NextResponse.json(
-    { error: "No valid fields were provided for updating." },
-    { status: 400 }
-  );
-}
+    if (Object.keys(data).length === 0 && !statusChanged) {
+      return NextResponse.json(
+        { error: "No valid fields were provided for updating." },
+        { status: 400 }
+      );
+    }
+
+    let statusNote = null;
+
+    if (statusChanged) {
+      try {
+        statusNote = optionalText(
+          body.statusNote ?? "",
+          "Status note",
+          2000
+        );
+      } catch (error) {
+        return NextResponse.json(
+          { error: error.message },
+          { status: 400 }
+        );
+      }
+    }
 
     const result = await prisma.$transaction(async (tx) => {
       const updatedService = await tx.operationService.update({
@@ -280,17 +294,11 @@ export async function PATCH(request, { params }) {
       });
 
       if (statusChanged) {
-        const note = optionalText(
-          body.statusNote ?? "",
-          "Status note",
-          2000
-        );
-
         await tx.serviceStatusHistory.create({
           data: {
             serviceId,
             status: body.status,
-            note,
+            note: statusNote,
             changedById: session.user.id,
           },
         });
@@ -334,19 +342,18 @@ export async function DELETE(request, { params }) {
   try {
     const session = await getServerSession(authOptions);
 
-    if (!session) {
-      return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+    if (!session?.user) {
+      return NextResponse.json(
+        { error: "Unauthorized." },
+        { status: 401 }
+      );
     }
 
-    const allowedRoles = [
-      "SUPER_ADMIN",
-      "OPERATIONS_MANAGER",
-      "OPERATIONS_SPECIALIST",
-      "SALES_EXECUTIVE",
-    ];
-
     if (!allowedRoles.includes(session.user.role)) {
-      return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+      return NextResponse.json(
+        { error: "You do not have permission to archive services." },
+        { status: 403 }
+      );
     }
 
     const { id, serviceId } = await params;
@@ -404,4 +411,3 @@ export async function DELETE(request, { params }) {
     );
   }
 }
-

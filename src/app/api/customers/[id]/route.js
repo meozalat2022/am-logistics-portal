@@ -6,7 +6,6 @@ import { prisma } from "@/lib/prisma";
 
 const allowedRoles = [
   "SUPER_ADMIN",
-  "OPERATIONS_MANAGER",
   "OPERATIONS_SPECIALIST",
   "SALES_EXECUTIVE",
 ];
@@ -15,22 +14,71 @@ function clean(value) {
   return typeof value === "string" ? value.trim() : "";
 }
 
-// GET: Retrieve customer details
-export async function GET(request, { params }) {
-  try {
-    const session = await getServerSession(authOptions);
+async function authorizeCustomerAccess() {
+  const session = await getServerSession(authOptions);
 
-    if (!session?.user) {
-      return NextResponse.json(
+  if (!session?.user) {
+    return {
+      authorized: false,
+      response: NextResponse.json(
         { message: "Unauthorized" },
         { status: 401 }
-      );
+      ),
+    };
+  }
+
+  if (!allowedRoles.includes(session.user.role)) {
+    return {
+      authorized: false,
+      response: NextResponse.json(
+        { message: "You do not have permission to access customer records" },
+        { status: 403 }
+      ),
+    };
+  }
+
+  return { authorized: true, session };
+}
+
+const operationHistoryInclude = {
+  orderBy: { createdAt: "desc" },
+  include: {
+    services: {
+      where: { isArchived: false },
+      orderBy: { createdAt: "asc" },
+      select: {
+        id: true,
+        serviceType: true,
+        transportMode: true,
+        status: true,
+        origin: true,
+        destination: true,
+        etd: true,
+        eta: true,
+        createdAt: true,
+      },
+    },
+  },
+};
+
+// GET: Retrieve customer details
+export async function GET(request, { params }) {
+  request.headers.get("cookie");
+
+  try {
+    const auth = await authorizeCustomerAccess();
+
+    if (!auth.authorized) {
+      return auth.response;
     }
 
     const { id } = await params;
 
-    const customer = await prisma.customer.findUnique({
-      where: { id },
+    const customer = await prisma.company.findFirst({
+      where: {
+        id,
+        companyTypes: { has: "CUSTOMER" },
+      },
       include: {
         contacts: {
           orderBy: [
@@ -38,22 +86,9 @@ export async function GET(request, { params }) {
             { fullName: "asc" },
           ],
         },
-        shipments: {
-          select: {
-            id: true,
-            reference: true,
-            mode: true,
-            status: true,
-            origin: true,
-            destination: true,
-            etd: true,
-            eta: true,
-            createdAt: true,
-          },
-          orderBy: { createdAt: "desc" },
-        },
+        operations: operationHistoryInclude,
         _count: {
-          select: { shipments: true },
+          select: { operations: true },
         },
       },
     });
@@ -76,23 +111,15 @@ export async function GET(request, { params }) {
   }
 }
 
-
+// PUT: Update customer and contact information
 export async function PUT(request, { params }) {
+  request.headers.get("cookie");
+
   try {
-    const session = await getServerSession(authOptions);
+    const auth = await authorizeCustomerAccess();
 
-    if (!session?.user) {
-      return NextResponse.json(
-        { message: "Unauthorized" },
-        { status: 401 }
-      );
-    }
-
-    if (!allowedRoles.includes(session.user.role)) {
-      return NextResponse.json(
-        { message: "You do not have permission to update customers" },
-        { status: 403 }
-      );
+    if (!auth.authorized) {
+      return auth.response;
     }
 
     const { id } = await params;
@@ -161,15 +188,17 @@ export async function PUT(request, { params }) {
       activeContacts[0].isPrimary = true;
     }
 
-    // Inactive contacts cannot be primary.
     contacts.forEach((contact) => {
       if (!contact.isActive) {
         contact.isPrimary = false;
       }
     });
 
-    const existingCustomer = await prisma.customer.findUnique({
-      where: { id },
+    const existingCustomer = await prisma.company.findFirst({
+      where: {
+        id,
+        companyTypes: { has: "CUSTOMER" },
+      },
       include: { contacts: true },
     });
 
@@ -195,7 +224,11 @@ export async function PUT(request, { params }) {
       );
     }
 
-    if (submittedIds.some((contactId) => !existingContactIds.has(contactId))) {
+    if (
+      submittedIds.some(
+        (contactId) => !existingContactIds.has(contactId)
+      )
+    ) {
       return NextResponse.json(
         { message: "One or more contacts do not belong to this customer" },
         { status: 400 }
@@ -203,7 +236,7 @@ export async function PUT(request, { params }) {
     }
 
     const customer = await prisma.$transaction(async (tx) => {
-      await tx.customer.update({
+      await tx.company.update({
         where: { id },
         data: {
           companyName,
@@ -219,9 +252,9 @@ export async function PUT(request, { params }) {
       });
 
       // Deactivate contacts omitted from the submitted list.
-      await tx.customerContact.updateMany({
+      await tx.companyContact.updateMany({
         where: {
-          customerId: id,
+          companyId: id,
           isActive: true,
           ...(submittedIds.length > 0
             ? { id: { notIn: submittedIds } }
@@ -238,21 +271,21 @@ export async function PUT(request, { params }) {
         const { id: contactId, ...contactData } = contact;
 
         if (contactId) {
-          await tx.customerContact.update({
+          await tx.companyContact.update({
             where: { id: contactId },
             data: contactData,
           });
         } else {
-          await tx.customerContact.create({
+          await tx.companyContact.create({
             data: {
               ...contactData,
-              customerId: id,
+              companyId: id,
             },
           });
         }
       }
 
-      return tx.customer.findUnique({
+      return tx.company.findUnique({
         where: { id },
         include: {
           contacts: {
@@ -261,11 +294,9 @@ export async function PUT(request, { params }) {
               { fullName: "asc" },
             ],
           },
-          shipments: {
-            orderBy: { createdAt: "desc" },
-          },
+          operations: operationHistoryInclude,
           _count: {
-            select: { shipments: true },
+            select: { operations: true },
           },
         },
       });
@@ -285,24 +316,15 @@ export async function PUT(request, { params }) {
   }
 }
 
-
 // PATCH: Activate or deactivate a customer
 export async function PATCH(request, { params }) {
+  request.headers.get("cookie");
+
   try {
-    const session = await getServerSession(authOptions);
+    const auth = await authorizeCustomerAccess();
 
-    if (!session?.user) {
-      return NextResponse.json(
-        { message: "Unauthorized" },
-        { status: 401 }
-      );
-    }
-
-    if (!allowedRoles.includes(session.user.role)) {
-      return NextResponse.json(
-        { message: "You do not have permission to change customer status" },
-        { status: 403 }
-      );
+    if (!auth.authorized) {
+      return auth.response;
     }
 
     const { id } = await params;
@@ -315,8 +337,11 @@ export async function PATCH(request, { params }) {
       );
     }
 
-    const existingCustomer = await prisma.customer.findUnique({
-      where: { id },
+    const existingCustomer = await prisma.company.findFirst({
+      where: {
+        id,
+        companyTypes: { has: "CUSTOMER" },
+      },
       select: { id: true },
     });
 
@@ -327,7 +352,7 @@ export async function PATCH(request, { params }) {
       );
     }
 
-    const customer = await prisma.customer.update({
+    const customer = await prisma.company.update({
       where: { id },
       data: { isActive: body.isActive },
     });

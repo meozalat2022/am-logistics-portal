@@ -9,8 +9,11 @@ const authorizedRoles = [
   "OPERATIONS_SPECIALIST",
 ];
 
-export async function GET() {
+export async function GET(request) {
+  request.headers.get("cookie");
   try {
+    // Access request-specific data to prevent build-time prerendering.
+
     const session = await getServerSession(authOptions);
 
     if (!session) {

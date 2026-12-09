@@ -1,0 +1,320 @@
+﻿C:\Users\Mohammed\am-logistics-portal\src\app\api\crm-activities\[id]\route.js:32: customer: {
+C:\Users\Mohammed\am-logistics-portal\src\app\api\crm-activities\[id]\route.js:115: customerId: true,
+C:\Users\Mohammed\am-logistics-portal\src\app\api\crm-activities\[id]\route.js:128: if (Object.hasOwn(body, "customerId")) {
+C:\Users\Mohammed\am-logistics-portal\src\app\api\crm-activities\[id]\route.js:129: const customerId = clean(body.customerId);
+C:\Users\Mohammed\am-logistics-portal\src\app\api\crm-activities\[id]\route.js:131: if (!customerId) {
+C:\Users\Mohammed\am-logistics-portal\src\app\api\crm-activities\[id]\route.js:133: { message: "A valid customer is required" },
+C:\Users\Mohammed\am-logistics-portal\src\app\api\crm-activities\[id]\route.js:138: const customer = await prisma.customer.findUnique({
+C:\Users\Mohammed\am-logistics-portal\src\app\api\crm-activities\[id]\route.js:139: where: { id: customerId },
+C:\Users\Mohammed\am-logistics-portal\src\app\api\crm-activities\[id]\route.js:143: if (!customer || !customer.isActive) {
+C:\Users\Mohammed\am-logistics-portal\src\app\api\crm-activities\[id]\route.js:145: { message: "Customer does not exist or is inactive" },
+C:\Users\Mohammed\am-logistics-portal\src\app\api\crm-activities\[id]\route.js:150: data.customerId = customerId;
+C:\Users\Mohammed\am-logistics-portal\src\app\api\crm-activities\[id]\route.js:153: const finalCustomerId = data.customerId || existingActivity.customerId;
+C:\Users\Mohammed\am-logistics-portal\src\app\api\crm-activities\[id]\route.js:159: const contact = await prisma.customerContact.findFirst({
+C:\Users\Mohammed\am-logistics-portal\src\app\api\crm-activities\[id]\route.js:162: customerId: finalCustomerId,
+C:\Users\Mohammed\am-logistics-portal\src\app\api\crm-activities\[id]\route.js:170: { message: "The selected contact is invalid, inactive, or does not belong to this customer" },
+C:\Users\Mohammed\am-logistics-portal\src\app\api\crm-activities\[id]\route.js:179: } else if (data.customerId) {
+C:\Users\Mohammed\am-logistics-portal\src\app\api\crm-activities\[id]\route.js:180: // Clear the previous contact if the customer is changed.
+C:\Users\Mohammed\am-logistics-portal\src\app\api\crm-activities\route.js:32: customer: {
+C:\Users\Mohammed\am-logistics-portal\src\app\api\crm-activities\route.js:79: const customerId = clean(searchParams.get("customerId"));
+C:\Users\Mohammed\am-logistics-portal\src\app\api\crm-activities\route.js:103: ...(customerId ? { customerId } : {}),
+C:\Users\Mohammed\am-logistics-portal\src\app\api\crm-activities\route.js:114: customer: {
+C:\Users\Mohammed\am-logistics-portal\src\app\api\crm-activities\route.js:213: const customerId = clean(body.customerId);
+C:\Users\Mohammed\am-logistics-portal\src\app\api\crm-activities\route.js:224: if (!customerId || !subject || !activityDate || !activityType) {
+C:\Users\Mohammed\am-logistics-portal\src\app\api\crm-activities\route.js:228: "Customer, activity type, subject, and a valid activity date are required",
+C:\Users\Mohammed\am-logistics-portal\src\app\api\crm-activities\route.js:255: const customer = await prisma.customer.findUnique({
+C:\Users\Mohammed\am-logistics-portal\src\app\api\crm-activities\route.js:256: where: { id: customerId },
+C:\Users\Mohammed\am-logistics-portal\src\app\api\crm-activities\route.js:263: if (!customer || !customer.isActive) {
+C:\Users\Mohammed\am-logistics-portal\src\app\api\crm-activities\route.js:265: { message: "Customer does not exist or is inactive" },
+C:\Users\Mohammed\am-logistics-portal\src\app\api\crm-activities\route.js:271: const contact = await prisma.customerContact.findFirst({
+C:\Users\Mohammed\am-logistics-portal\src\app\api\crm-activities\route.js:274: customerId,
+C:\Users\Mohammed\am-logistics-portal\src\app\api\crm-activities\route.js:290: customerId,
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\[id]\route.js:34: { message: "You do not have permission to access customer records" },
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\[id]\route.js:46: // GET: Retrieve customer details
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\[id]\route.js:57: const customer = await prisma.customer.findUnique({
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\[id]\route.js:86: if (!customer) {
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\[id]\route.js:88: { message: "Customer not found" },
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\[id]\route.js:93: return NextResponse.json({ customer });
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\[id]\route.js:95: console.error("GET customer details error:", error);
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\[id]\route.js:98: { message: "Unable to retrieve customer details" },
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\[id]\route.js:104: // PUT: Update customer and contact information
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\[id]\route.js:186: const existingCustomer = await prisma.customer.findUnique({
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\[id]\route.js:193: { message: "Customer not found" },
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\[id]\route.js:219: { message: "One or more contacts do not belong to this customer" },
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\[id]\route.js:224: const customer = await prisma.$transaction(async (tx) => {
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\[id]\route.js:225: await tx.customer.update({
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\[id]\route.js:241: await tx.customerContact.updateMany({
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\[id]\route.js:243: customerId: id,
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\[id]\route.js:260: await tx.customerContact.update({
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\[id]\route.js:265: await tx.customerContact.create({
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\[id]\route.js:268: customerId: id,
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\[id]\route.js:274: return tx.customer.findUnique({
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\[id]\route.js:294: message: "Customer updated successfully",
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\[id]\route.js:295: customer,
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\[id]\route.js:298: console.error("PUT customer error:", error);
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\[id]\route.js:301: { message: "Unable to update customer" },
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\[id]\route.js:307: // PATCH: Activate or deactivate a customer
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\[id]\route.js:321: { message: "A valid customer status is required" },
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\[id]\route.js:326: const existingCustomer = await prisma.customer.findUnique({
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\[id]\route.js:333: { message: "Customer not found" },
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\[id]\route.js:338: const customer = await prisma.customer.update({
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\[id]\route.js:345: ? "Customer activated successfully"
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\[id]\route.js:346: : "Customer deactivated successfully",
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\[id]\route.js:347: customer,
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\[id]\route.js:350: console.error("PATCH customer status error:", error);
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\[id]\route.js:353: { message: "Unable to change customer status" },
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\route.js:34: const customers = await prisma.customer.findMany({
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\route.js:147: const customer = await prisma.customer.create({
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\route.js:165: { message: "Customer created successfully", customer },
+C:\Users\Mohammed\am-logistics-portal\src\app\api\customers\route.js:172: { message: "Unable to create customer" },
+C:\Users\Mohammed\am-logistics-portal\src\app\api\operations\[id]\route.js:100: if (Object.hasOwn(body, "customerId")) {
+C:\Users\Mohammed\am-logistics-portal\src\app\api\operations\[id]\route.js:102: typeof body.customerId !== "string" ||
+C:\Users\Mohammed\am-logistics-portal\src\app\api\operations\[id]\route.js:103: !body.customerId.trim()
+C:\Users\Mohammed\am-logistics-portal\src\app\api\operations\[id]\route.js:105: throw new Error("A valid customer is required.");
+C:\Users\Mohammed\am-logistics-portal\src\app\api\operations\[id]\route.js:108: const customer = await prisma.customer.findUnique({
+C:\Users\Mohammed\am-logistics-portal\src\app\api\operations\[id]\route.js:109: where: { id: body.customerId.trim() },
+C:\Users\Mohammed\am-logistics-portal\src\app\api\operations\[id]\route.js:113: if (!customer || !customer.isActive) {
+C:\Users\Mohammed\am-logistics-portal\src\app\api\operations\[id]\route.js:114: throw new Error("Customer does not exist or is inactive.");
+C:\Users\Mohammed\am-logistics-portal\src\app\api\operations\[id]\route.js:117: data.customerId = customer.id;
+C:\Users\Mohammed\am-logistics-portal\src\app\api\operations\[id]\route.js:166: customer: true,
+C:\Users\Mohammed\am-logistics-portal\src\app\api\operations\route.js:167: customer: {
+C:\Users\Mohammed\am-logistics-portal\src\app\api\operations\route.js:215: customer: {
+C:\Users\Mohammed\am-logistics-portal\src\app\api\operations\route.js:308: customerId,
+C:\Users\Mohammed\am-logistics-portal\src\app\api\operations\route.js:318: typeof customerId !== "string" ||
+C:\Users\Mohammed\am-logistics-portal\src\app\api\operations\route.js:319: !customerId.trim() ||
+C:\Users\Mohammed\am-logistics-portal\src\app\api\operations\route.js:325: error: "A valid reference, customer, and at least one service are required.",
+C:\Users\Mohammed\am-logistics-portal\src\app\api\operations\route.js:352: const customer = await prisma.customer.findUnique({
+C:\Users\Mohammed\am-logistics-portal\src\app\api\operations\route.js:353: where: { id: customerId },
+C:\Users\Mohammed\am-logistics-portal\src\app\api\operations\route.js:357: if (!customer || !customer.isActive) {
+C:\Users\Mohammed\am-logistics-portal\src\app\api\operations\route.js:359: { error: "Customer does not exist or is inactive." },
+C:\Users\Mohammed\am-logistics-portal\src\app\api\operations\route.js:522: customerId: customerId.trim(),
+C:\Users\Mohammed\am-logistics-portal\src\app\api\operations\route.js:533: customer: {
+C:\Users\Mohammed\am-logistics-portal\src\app\api\shipments\route.js:50: customer: {
+C:\Users\Mohammed\am-logistics-portal\src\app\api\shipments\route.js:62: customer: {
+C:\Users\Mohammed\am-logistics-portal\src\app\api\shipments\route.js:135: "customerId",
+C:\Users\Mohammed\am-logistics-portal\src\app\api\shipments\route.js:248: // Check customer exists and is active
+C:\Users\Mohammed\am-logistics-portal\src\app\api\shipments\route.js:249: const customer = await prisma.customer.findUnique({
+C:\Users\Mohammed\am-logistics-portal\src\app\api\shipments\route.js:250: where: { id: body.customerId.trim() },
+C:\Users\Mohammed\am-logistics-portal\src\app\api\shipments\route.js:257: if (!customer) {
+C:\Users\Mohammed\am-logistics-portal\src\app\api\shipments\route.js:259: { message: "Customer not found" },
+C:\Users\Mohammed\am-logistics-portal\src\app\api\shipments\route.js:264: if (!customer.isActive) {
+C:\Users\Mohammed\am-logistics-portal\src\app\api\shipments\route.js:294: customerId: customer.id,
+C:\Users\Mohammed\am-logistics-portal\src\app\api\shipments\route.js:326: customer: {
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\new\NewCustomerClient.js:127: throw new Error(data.message || "Unable to create customer.");
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\new\NewCustomerClient.js:153: CRM / Customers / New Customer
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\new\NewCustomerClient.js:157: Add New Customer
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\new\NewCustomerClient.js:177: Basic details about the customer company
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\new\NewCustomerClient.js:452: Saving Customer...
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\new\NewCustomerClient.js:457: Save Customer
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\edit\EditCustomerClient.js:33: export default function EditCustomerClient({ customerId }) {
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\edit\EditCustomerClient.js:58: const response = await fetch(`/api/customers/${customerId}`);
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\edit\EditCustomerClient.js:62: throw new Error(data.message || "Unable to load customer");
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\edit\EditCustomerClient.js:67: const customer = data.customer;
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\edit\EditCustomerClient.js:70: companyName: customer.companyName || "",
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\edit\EditCustomerClient.js:71: country: customer.country || "",
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\edit\EditCustomerClient.js:72: address: customer.address || "",
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\edit\EditCustomerClient.js:73: taxNumber: customer.taxNumber || "",
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\edit\EditCustomerClient.js:74: website: customer.website || "",
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\edit\EditCustomerClient.js:75: notes: customer.notes || "",
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\edit\EditCustomerClient.js:76: isActive: customer.isActive,
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\edit\EditCustomerClient.js:79: const activeContacts = customer.contacts
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\edit\EditCustomerClient.js:105: setError(err.message || "Unable to load customer");
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\edit\EditCustomerClient.js:119: }, [customerId]);
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\edit\EditCustomerClient.js:193: const response = await fetch(`/api/customers/${customerId}`, {
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\edit\EditCustomerClient.js:207: throw new Error(data.message || "Unable to update customer");
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\edit\EditCustomerClient.js:210: setSuccess("Customer updated successfully.");
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\edit\EditCustomerClient.js:212: router.push(`/customers/${customerId}`);
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\edit\EditCustomerClient.js:225: Loading customer information...
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\edit\EditCustomerClient.js:253: href={`/customers/${customerId}`}
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\edit\EditCustomerClient.js:257: Back to Customer Profile
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\edit\EditCustomerClient.js:261: CRM / Customers / Edit Customer
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\edit\EditCustomerClient.js:265: Edit Customer
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\edit\EditCustomerClient.js:285: Basic details about the customer company
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\edit\EditCustomerClient.js:337: Active Customer
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\edit\EditCustomerClient.js:340: Enable or deactivate this customer account
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\edit\EditCustomerClient.js:539: href={`/customers/${customerId}`}
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\edit\page.js:18: return <EditCustomerClient customerId={id} />;
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:69: export default function CustomerDetailsClient({ customerId }) {
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:70: const [customer, setCustomer] = useState(null);
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:84: const response = await fetch(`/api/customers/${customerId}`, {
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:90: isActive: !customer.isActive,
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:97: throw new Error(data.message || "Unable to update customer status");
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:102: isActive: data.customer.isActive,
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:103: updatedAt: data.customer.updatedAt,
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:124: const response = await fetch(`/api/customers/${customerId}`);
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:128: throw new Error(data.message || "Unable to load customer details");
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:132: setCustomer(data.customer);
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:150: }, [customerId]);
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:156: Loading customer profile...
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:161: if (error || !customer) {
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:167: Unable to load customer
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:170: {error || "Customer not found"}
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:183: const activeContacts = customer.contacts.filter(
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:207: CRM / Customers / Customer Profile
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:212: {customer.companyName}
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:217: customer.isActive
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:222: {customer.isActive ? "Active" : "Inactive"}
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:227: Customer account overview and business contacts.
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:233: href={`/customers/${customer.id}/edit`}
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:237: Edit Customer
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:247: customer.isActive
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:253: {customer.isActive ? "Deactivate Customer" : "Activate Customer"}
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:263: value={customer._count?.shipments || 0}
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:274: title="Customer Since"
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:275: value={formatDate(customer.createdAt)}
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:286: description="Registered customer details"
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:290: <InfoItem label="Company Name" value={customer.companyName} />
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:292: <InfoItem label="Country" value={customer.country} />
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:294: <InfoItem label="Address" value={customer.address} />
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:296: <InfoItem label="Tax Number" value={customer.taxNumber} />
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:300: value={customer.website}
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:307: value={formatDate(customer.createdAt)}
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:314: value={customer.notes}
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:326: description="Main customer representative"
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:377: description={`${customer.contacts.length} registered contact(s)`}
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:380: {customer.contacts.length === 0 ? (
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:386: {customer.contacts.map((contact) => (
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:475: <CRMActivityTimeline customerId={customer.id} />
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:481: description={`${customer._count?.shipments || 0} associated shipment(s)`}
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:484: {customer.shipments.length === 0 ? (
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:491: Shipments associated with this customer will appear here.
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:510: {customer.shipments.map((shipment) => (
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:552: Created: {formatDate(customer.createdAt)}
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:554: <p>Last Updated: {formatDate(customer.updatedAt)}</p>
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:555: <p className="break-all">Customer ID: {customer.id}</p>
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:564: customer.isActive
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:573: {customer.isActive
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:574: ? "Deactivate Customer?"
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:575: : "Activate Customer?"}
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:579: {customer.isActive
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:580: ? "This customer will no longer be available for new shipments. Existing customer information, contacts, and shipment history will remain intact."
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:581: : "This customer will become available for new shipments again. All existing customer information and shipment history will be preserved."}
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:598: customer.isActive
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\CustomerDetailsClient.js:611: : customer.isActive
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\[id]\page.js:18: return <CustomerDetailsClient customerId={id} />;
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\CustomersClient.js:55: const activeCount = customers.filter((customer) => customer.isActive).length;
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\CustomersClient.js:57: (total, customer) => total + (customer._count?.shipments || 0),
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\CustomersClient.js:74: Manage your customer accounts and contacts.
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\CustomersClient.js:83: Add Customer
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\CustomersClient.js:112: Customer directory and contact information
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\CustomersClient.js:178: : "Start by adding your first customer."}
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\CustomersClient.js:196: {customers.map((customer) => {
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\CustomersClient.js:198: customer.contacts?.find((contact) => contact.isPrimary) ||
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\CustomersClient.js:199: customer.contacts?.[0];
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\CustomersClient.js:203: key={customer.id}
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\CustomersClient.js:213: {customer.companyName}
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\CustomersClient.js:217: {customer.country || "Country not specified"}
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\CustomersClient.js:263: {customer._count?.shipments || 0}
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\CustomersClient.js:270: customer.isActive
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\CustomersClient.js:275: {customer.isActive ? "Active" : "Inactive"}
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\CustomersClient.js:281: href={`/customers/${customer.id}`}
+C:\Users\Mohammed\am-logistics-portal\src\app\customers\CustomersClient.js:297: Showing {customers.length} customer
+C:\Users\Mohammed\am-logistics-portal\src\app\operations\[id]\page.js:30: customer: true,
+C:\Users\Mohammed\am-logistics-portal\src\app\operations\[id]\page.js:155: <p className="text-xs font-medium uppercase text-gray-500">Customer</p>
+C:\Users\Mohammed\am-logistics-portal\src\app\operations\[id]\page.js:157: {operation.customer.companyName}
+C:\Users\Mohammed\am-logistics-portal\src\app\shipments\new\page.js:26: customerId: "",
+C:\Users\Mohammed\am-logistics-portal\src\app\shipments\new\page.js:152: description="Shipment identification and customer details"
+C:\Users\Mohammed\am-logistics-portal\src\app\shipments\new\page.js:167: <FormField label="Customer" required>
+C:\Users\Mohammed\am-logistics-portal\src\app\shipments\new\page.js:169: name="customerId"
+C:\Users\Mohammed\am-logistics-portal\src\app\shipments\new\page.js:170: value={form.customerId}
+C:\Users\Mohammed\am-logistics-portal\src\app\shipments\new\page.js:179: : "Select customer"}
+C:\Users\Mohammed\am-logistics-portal\src\app\shipments\new\page.js:182: {customers.map((customer) => (
+C:\Users\Mohammed\am-logistics-portal\src\app\shipments\new\page.js:183: <option key={customer.id} value={customer.id}>
+C:\Users\Mohammed\am-logistics-portal\src\app\shipments\new\page.js:184: {customer.companyName}
+C:\Users\Mohammed\am-logistics-portal\src\app\shipments\new\page.js:191: No active customers found. Add or activate a customer first.
+C:\Users\Mohammed\am-logistics-portal\src\app\shipments\page.js:274: <th className="px-5 py-4 font-semibold">Customer</th>
+C:\Users\Mohammed\am-logistics-portal\src\app\shipments\page.js:303: {shipment.customer?.companyName || "—"}
+C:\Users\Mohammed\am-logistics-portal\src\app\page.js:94: customer: "Global Trading Co.",
+C:\Users\Mohammed\am-logistics-portal\src\app\page.js:102: customer: "Modern Industries",
+C:\Users\Mohammed\am-logistics-portal\src\app\page.js:110: customer: "Delta Supplies",
+C:\Users\Mohammed\am-logistics-portal\src\app\page.js:118: customer: "Prime Manufacturing",
+C:\Users\Mohammed\am-logistics-portal\src\app\page.js:126: customer: "Eastern Commercial",
+C:\Users\Mohammed\am-logistics-portal\src\app\page.js:353: Customer Workspace
+C:\Users\Mohammed\am-logistics-portal\src\app\page.js:357: Manage customer relationships, maintain contact information,
+C:\Users\Mohammed\am-logistics-portal\src\app\page.js:358: and review customer shipment history.
+C:\Users\Mohammed\am-logistics-portal\src\app\page.js:409: description="Awaiting customer response"
+C:\Users\Mohammed\am-logistics-portal\src\app\page.js:445: Customer / Route
+C:\Users\Mohammed\am-logistics-portal\src\app\page.js:469: {shipment.customer}
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMActivitiesClient.js:21: { value: "VISIT", label: "Customer Visit" },
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMActivitiesClient.js:35: customerId: "",
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMActivitiesClient.js:187: async function loadContacts(customerId) {
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMActivitiesClient.js:188: if (!customerId) {
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMActivitiesClient.js:194: const response = await fetch(`/api/customers/${customerId}`);
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMActivitiesClient.js:198: throw new Error(data.message || "Unable to load customer contacts");
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMActivitiesClient.js:202: (data.customer?.contacts || []).filter((contact) => contact.isActive)
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMActivitiesClient.js:205: setError(err.message || "Unable to load customer contacts");
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMActivitiesClient.js:233: customerId: activity.customerId,
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMActivitiesClient.js:250: await loadContacts(activity.customerId);
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMActivitiesClient.js:257: async function handleCustomerChange(customerId) {
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMActivitiesClient.js:260: customerId,
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMActivitiesClient.js:264: await loadContacts(customerId);
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMActivitiesClient.js:381: Record customer visits, calls, emails, meetings and follow-ups.
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMActivitiesClient.js:438: placeholder="Search subject, customer, contact or notes..."
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMActivitiesClient.js:507: Log your first customer interaction or adjust the search filters.
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMActivitiesClient.js:523: <th className="px-5 py-4 font-semibold">Customer / Contact</th>
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMActivitiesClient.js:549: {activity.customer?.companyName || "—"}
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMActivitiesClient.js:630: {editingActivity ? "Edit CRM Activity" : "Log Customer Activity"}
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMActivitiesClient.js:653: <Field label="Customer" required>
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMActivitiesClient.js:656: value={form.customerId}
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMActivitiesClient.js:660: <option value="">Select customer</option>
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMActivitiesClient.js:661: {customers.map((customer) => (
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMActivitiesClient.js:662: <option key={customer.id} value={customer.id}>
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMActivitiesClient.js:663: {customer.companyName}
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMActivitiesClient.js:673: disabled={!form.customerId}
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMActivityTimeline.js:17: VISIT: "Customer Visit",
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMActivityTimeline.js:41: export default function CRMActivityTimeline({ customerId }) {
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMActivityTimeline.js:52: `/api/crm-activities?customerId=${encodeURIComponent(customerId)}`
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMActivityTimeline.js:58: throw new Error(data.message || "Unable to load customer activities");
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMActivityTimeline.js:63: setError(err.message || "Unable to load customer activities");
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMActivityTimeline.js:67: }, [customerId]);
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMActivityTimeline.js:83: Customer interactions and follow-up history
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMActivityTimeline.js:127: Customer visits, calls, emails, meetings and follow-ups will appear here.
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMDashboard.js:17: VISIT: "Customer Visit",
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMDashboard.js:177: Customer interactions and follow-up management
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMDashboard.js:247: Recent Customer Activities
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMDashboard.js:273: Start logging customer interactions in your CRM workspace.
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMDashboard.js:286: {item.customer?.companyName || "Customer"}
+C:\Users\Mohammed\am-logistics-portal\src\components\CRMDashboard.js:348: Keep customer interactions updated and record the outcome of
+C:\Users\Mohammed\am-logistics-portal\src\components\CustomerSelector.js:35: throw new Error(data.message || "Unable to load customer.");
+C:\Users\Mohammed\am-logistics-portal\src\components\CustomerSelector.js:38: const customer = (data.customers || []).find(
+C:\Users\Mohammed\am-logistics-portal\src\components\CustomerSelector.js:43: setSelectedCustomer(customer || null);
+C:\Users\Mohammed\am-logistics-portal\src\components\CustomerSelector.js:103: function handleSelect(customer) {
+C:\Users\Mohammed\am-logistics-portal\src\components\CustomerSelector.js:104: setSelectedCustomer(customer);
+C:\Users\Mohammed\am-logistics-portal\src\components\CustomerSelector.js:105: onChange(customer);
+C:\Users\Mohammed\am-logistics-portal\src\components\CustomerSelector.js:113: Customer <span className="text-red-500">*</span>
+C:\Users\Mohammed\am-logistics-portal\src\components\CustomerSelector.js:130: Search and select a customer
+C:\Users\Mohammed\am-logistics-portal\src\components\CustomerSelector.js:177: customers.map((customer) => (
+C:\Users\Mohammed\am-logistics-portal\src\components\CustomerSelector.js:179: key={customer.id}
+C:\Users\Mohammed\am-logistics-portal\src\components\CustomerSelector.js:181: onClick={() => handleSelect(customer)}
+C:\Users\Mohammed\am-logistics-portal\src\components\CustomerSelector.js:186: {customer.companyName}
+C:\Users\Mohammed\am-logistics-portal\src\components\CustomerSelector.js:190: {customer.country || "Country not specified"}
+C:\Users\Mohammed\am-logistics-portal\src\components\CustomerSelector.js:191: {customer.contacts?.length > 0 &&
+C:\Users\Mohammed\am-logistics-portal\src\components\CustomerSelector.js:192: ` · ${customer.contacts[0].fullName}`}
+C:\Users\Mohammed\am-logistics-portal\src\components\CustomerSelector.js:196: {value === customer.id && (
+C:\Users\Mohammed\am-logistics-portal\src\components\CustomerSelector.js:209: + Add New Customer
+C:\Users\Mohammed\am-logistics-portal\src\components\NewOperationClient.js:39: const [customer, setCustomer] = useState(null);
+C:\Users\Mohammed\am-logistics-portal\src\components\NewOperationClient.js:103: if (!customer?.id) {
+C:\Users\Mohammed\am-logistics-portal\src\components\NewOperationClient.js:104: setFormError("Please select a customer.");
+C:\Users\Mohammed\am-logistics-portal\src\components\NewOperationClient.js:127: customerId: customer.id,
+C:\Users\Mohammed\am-logistics-portal\src\components\NewOperationClient.js:188: Create a customer operation and add its required services.
+C:\Users\Mohammed\am-logistics-portal\src\components\NewOperationClient.js:219: value={customer?.id || ""}
+C:\Users\Mohammed\am-logistics-portal\src\components\NewOperationClient.js:278: Add all services included in this customer operation.
+C:\Users\Mohammed\am-logistics-portal\src\components\OperationsClient.js:117: Manage customer jobs and the services included in each operation.
+C:\Users\Mohammed\am-logistics-portal\src\components\OperationsClient.js:142: placeholder="Search reference or customer..."
+C:\Users\Mohammed\am-logistics-portal\src\components\OperationsClient.js:224: <th className="px-5 py-3 font-semibold">Customer</th>
+C:\Users\Mohammed\am-logistics-portal\src\components\OperationsClient.js:244: {operation.customer?.companyName || "—"}
+C:\Users\Mohammed\am-logistics-portal\prisma\schema.prisma:106: model Customer {
+C:\Users\Mohammed\am-logistics-portal\prisma\schema.prisma:118: contacts   CustomerContact[]
+C:\Users\Mohammed\am-logistics-portal\prisma\schema.prisma:124: model CustomerContact {
+C:\Users\Mohammed\am-logistics-portal\prisma\schema.prisma:126: customerId  String
+C:\Users\Mohammed\am-logistics-portal\prisma\schema.prisma:140: customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+C:\Users\Mohammed\am-logistics-portal\prisma\schema.prisma:142: @@index([customerId])
+C:\Users\Mohammed\am-logistics-portal\prisma\schema.prisma:149: customerId        String
+C:\Users\Mohammed\am-logistics-portal\prisma\schema.prisma:165: customer          Customer        @relation(fields: [customerId], references: [id], onDelete: Cascade)
+C:\Users\Mohammed\am-logistics-portal\prisma\schema.prisma:166: contact           CustomerContact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+C:\Users\Mohammed\am-logistics-portal\prisma\schema.prisma:169: @@index([customerId])
+C:\Users\Mohammed\am-logistics-portal\prisma\schema.prisma:181: customerId  String
+C:\Users\Mohammed\am-logistics-portal\prisma\schema.prisma:190: customer  Customer          @relation(fields: [customerId], references: [id])
+C:\Users\Mohammed\am-logistics-portal\prisma\schema.prisma:194: @@index([customerId])
+C:\Users\Mohammed\am-logistics-portal\prisma\schema.prisma:261: customerId      String
+C:\Users\Mohammed\am-logistics-portal\prisma\schema.prisma:280: customer      Customer                 @relation(fields: [customerId], references: [id])

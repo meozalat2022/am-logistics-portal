@@ -53,8 +53,9 @@ export default function CustomersClient() {
   }, [search, status]);
 
   const activeCount = customers.filter((customer) => customer.isActive).length;
-  const totalShipments = customers.reduce(
-    (total, customer) => total + (customer._count?.shipments || 0),
+
+  const totalOperations = customers.reduce(
+    (total, customer) => total + (customer._count?.operations || 0),
     0
   );
 
@@ -97,8 +98,8 @@ export default function CustomersClient() {
             icon={<Users size={20} />}
           />
           <SummaryCard
-            title="Total Shipments"
-            value={totalShipments}
+            title="Total Operations"
+            value={totalOperations}
             icon={<Package size={20} />}
           />
         </div>
@@ -186,7 +187,7 @@ export default function CustomersClient() {
                     <th className="px-5 py-4 font-semibold">Company</th>
                     <th className="px-5 py-4 font-semibold">Primary Contact</th>
                     <th className="px-5 py-4 font-semibold">Contact Details</th>
-                    <th className="px-5 py-4 font-semibold">Shipments</th>
+                    <th className="px-5 py-4 font-semibold">Operations</th>
                     <th className="px-5 py-4 font-semibold">Status</th>
                     <th className="px-5 py-4 font-semibold">Action</th>
                   </tr>
@@ -260,7 +261,7 @@ export default function CustomersClient() {
 
                         <td className="px-5 py-4">
                           <span className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">
-                            {customer._count?.shipments || 0}
+                            {customer._count?.operations || 0}
                           </span>
                         </td>
 

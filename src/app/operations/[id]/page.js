@@ -9,16 +9,25 @@ export const instant = false;
 export default async function OperationDetailsPage({ params }) {
   const session = await getServerSession(authOptions);
 
-  if (!session) {
-    redirect("/login");
-  }
+ if (!session?.user) {
+  redirect("/login");
+}
 
-  const { id } = await params;
+const allowedRoles = [
+  "SUPER_ADMIN",
+  "OPERATIONS_SPECIALIST",
+];
 
-  const operation = await prisma.operation.findUnique({
+if (!allowedRoles.includes(session.user.role)) {
+  redirect("/dashboard");
+}
+
+const { id } = await params;
+
+  const rawOperation = await prisma.operation.findUnique({
     where: { id },
     include: {
-      customer: true,
+      company: true,
       createdBy: {
         select: {
           id: true,
@@ -58,7 +67,13 @@ export default async function OperationDetailsPage({ params }) {
       },
     },
   });
-
+const operation = rawOperation
+  ? {
+      ...rawOperation,
+      customer: rawOperation.company,
+      customerId: rawOperation.companyId,
+    }
+  : null;
   if (!operation) {
     notFound();
   }

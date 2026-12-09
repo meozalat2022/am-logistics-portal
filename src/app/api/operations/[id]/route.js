@@ -1,3 +1,4 @@
+
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
@@ -30,7 +31,20 @@ function optionalText(value, field, maxLength) {
   return trimmed || null;
 }
 
+// Preserve the existing Operations frontend response format.
+function presentOperation(operation) {
+  const { company, ...rest } = operation;
+
+  return {
+    ...rest,
+    customerId: operation.companyId,
+    customer: company,
+  };
+}
+
 export async function PATCH(request, { params }) {
+  request.headers.get("cookie");
+
   try {
     const session = await getServerSession(authOptions);
 
@@ -105,16 +119,20 @@ export async function PATCH(request, { params }) {
           throw new Error("A valid customer is required.");
         }
 
-        const customer = await prisma.customer.findUnique({
-          where: { id: body.customerId.trim() },
-          select: { id: true, isActive: true },
+        const company = await prisma.company.findFirst({
+          where: {
+            id: body.customerId.trim(),
+            companyTypes: { has: "CUSTOMER" },
+            isActive: true,
+          },
+          select: { id: true },
         });
 
-        if (!customer || !customer.isActive) {
+        if (!company) {
           throw new Error("Customer does not exist or is inactive.");
         }
 
-        data.customerId = customer.id;
+        data.companyId = company.id;
       }
 
       if (Object.hasOwn(body, "title")) {
@@ -163,14 +181,14 @@ export async function PATCH(request, { params }) {
       where: { id },
       data,
       include: {
-        customer: true,
+        company: true,
         services: true,
       },
     });
 
     return NextResponse.json({
       message: "Operation updated successfully.",
-      operation: updated,
+      operation: presentOperation(updated),
     });
   } catch (error) {
     console.error("PATCH operation error:", error);

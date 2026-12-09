@@ -24,36 +24,50 @@ AlertTriangle,
 CheckCircle2,
 X,
 } from "lucide-react";
+import CRMActivityTimeline from "@/components/CRMActivityTimeline";
 
-const statusStyles = {
-  DRAFT: "bg-slate-100 text-slate-600",
-  BOOKED: "bg-blue-50 text-blue-700",
-  IN_TRANSIT: "bg-indigo-50 text-indigo-700",
-  ARRIVED: "bg-cyan-50 text-cyan-700",
-  CUSTOMS_CLEARANCE: "bg-amber-50 text-amber-700",
-  OUT_FOR_DELIVERY: "bg-orange-50 text-orange-700",
-  DELIVERED: "bg-green-50 text-green-700",
-  ON_HOLD: "bg-red-50 text-red-700",
+
+const operationStatusStyles = {
+  OPEN: "bg-blue-50 text-blue-700",
+  IN_PROGRESS: "bg-indigo-50 text-indigo-700",
+  COMPLETED: "bg-green-50 text-green-700",
+  ON_HOLD: "bg-amber-50 text-amber-700",
   CANCELLED: "bg-slate-200 text-slate-600",
 };
 
-const modeLabels = {
-  SEA: "Sea Freight",
-  AIR: "Air Freight",
-  LAND: "Land Freight",
-};
-
-const statusLabels = {
-  DRAFT: "Draft",
-  BOOKED: "Booked",
-  IN_TRANSIT: "In Transit",
-  ARRIVED: "Arrived",
-  CUSTOMS_CLEARANCE: "Customs Clearance",
-  OUT_FOR_DELIVERY: "Out for Delivery",
-  DELIVERED: "Delivered",
+const operationStatusLabels = {
+  OPEN: "Open",
+  IN_PROGRESS: "In Progress",
+  COMPLETED: "Completed",
   ON_HOLD: "On Hold",
   CANCELLED: "Cancelled",
 };
+
+const serviceStatusStyles = {
+  PENDING: "bg-slate-100 text-slate-600",
+  IN_PROGRESS: "bg-indigo-50 text-indigo-700",
+  COMPLETED: "bg-green-50 text-green-700",
+  ON_HOLD: "bg-amber-50 text-amber-700",
+  CANCELLED: "bg-slate-200 text-slate-600",
+};
+
+const serviceStatusLabels = {
+  PENDING: "Pending",
+  IN_PROGRESS: "In Progress",
+  COMPLETED: "Completed",
+  ON_HOLD: "On Hold",
+  CANCELLED: "Cancelled",
+};
+
+const serviceTypeLabels = {
+  FCL: "FCL",
+  LCL: "LCL",
+  AIR_FREIGHT: "Air Freight",
+  LAND_TRANSPORTATION: "Land Transportation",
+  CUSTOMS_CLEARANCE: "Customs Clearance",
+  IOR: "Importer of Record",
+};
+
 
 function formatDate(value) {
   if (!value) return "—";
@@ -258,10 +272,10 @@ async function handleStatusChange() {
         {/* Summary Cards */}
         <div className="mb-7 grid grid-cols-1 gap-4 sm:grid-cols-3">
           <SummaryCard
-            title="Total Shipments"
-            value={customer._count?.shipments || 0}
-            icon={<Package size={20} />}
-          />
+  title="Total Operations"
+  value={customer._count?.operations || 0}
+  icon={<Package size={20} />}
+/>
 
           <SummaryCard
             title="Contact Persons"
@@ -470,78 +484,143 @@ async function handleStatusChange() {
             </div>
           )}
         </section>
+{/* CRM Activity Timeline */}
+<CRMActivityTimeline customerId={customer.id} />
+        
+{/* Operation History */}
+<section className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+  <SectionHeader
+    icon={<Package size={20} />}
+    title="Operation History"
+    description={`${customer._count?.operations || 0} associated operation(s)`}
+  />
 
-        {/* Shipments */}
-        <section className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <SectionHeader
-            icon={<Package size={20} />}
-            title="Shipment History"
-            description={`${customer._count?.shipments || 0} associated shipment(s)`}
-          />
-
-          {customer.shipments.length === 0 ? (
-            <div className="flex min-h-44 flex-col items-center justify-center px-5 text-center">
-              <Package size={28} className="mb-3 text-slate-300" />
-              <h3 className="font-semibold text-slate-700">
-                No shipments yet
-              </h3>
-              <p className="mt-2 text-sm text-slate-400">
-                Shipments associated with this customer will appear here.
+  {!customer.operations || customer.operations.length === 0 ? (
+    <div className="flex min-h-44 flex-col items-center justify-center px-5 text-center">
+      <Package size={28} className="mb-3 text-slate-300" />
+      <h3 className="font-semibold text-slate-700">
+        No operations yet
+      </h3>
+      <p className="mt-2 text-sm text-slate-400">
+        Operations associated with this customer will appear here.
+      </p>
+    </div>
+  ) : (
+    <div className="divide-y divide-slate-100">
+      {customer.operations.map((operation) => (
+        <div key={operation.id} className="p-5">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <div>
+              <Link
+                href={`/operations/${operation.id}`}
+                className="font-bold text-[#062F5B] hover:underline"
+              >
+                {operation.reference}
+              </Link>
+              {operation.title && (
+                <p className="mt-1 text-sm text-slate-500">
+                  {operation.title}
+                </p>
+              )}
+              <p className="mt-1 text-xs text-slate-400">
+                Created: {formatDate(operation.createdAt)}
               </p>
             </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[850px] text-left">
-                <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-400">
-                  <tr>
-                    <th className="px-5 py-4 font-semibold">Reference</th>
-                    <th className="px-5 py-4 font-semibold">Mode</th>
-                    <th className="px-5 py-4 font-semibold">Origin</th>
-                    <th className="px-5 py-4 font-semibold">Destination</th>
-                    <th className="px-5 py-4 font-semibold">ETD</th>
-                    <th className="px-5 py-4 font-semibold">ETA</th>
-                    <th className="px-5 py-4 font-semibold">Status</th>
-                  </tr>
-                </thead>
 
-                <tbody className="divide-y divide-slate-100">
-                  {customer.shipments.map((shipment) => (
-                    <tr key={shipment.id} className="hover:bg-slate-50">
-                      <td className="px-5 py-4 text-sm font-semibold text-[#062F5B]">
-                        {shipment.reference}
-                      </td>
-                      <td className="px-5 py-4 text-xs text-slate-600">
-                        {modeLabels[shipment.mode] || shipment.mode}
-                      </td>
-                      <td className="px-5 py-4 text-xs text-slate-600">
-                        {shipment.origin}
-                      </td>
-                      <td className="px-5 py-4 text-xs text-slate-600">
-                        {shipment.destination}
-                      </td>
-                      <td className="px-5 py-4 text-xs text-slate-500">
-                        {formatDate(shipment.etd)}
-                      </td>
-                      <td className="px-5 py-4 text-xs text-slate-500">
-                        {formatDate(shipment.eta)}
-                      </td>
-                      <td className="px-5 py-4">
-                        <span
-                          className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${
-                            statusStyles[shipment.status] ||
-                            "bg-slate-100 text-slate-600"
-                          }`}
-                        >
-                          {statusLabels[shipment.status] || shipment.status}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
+            <span
+              className={`w-fit rounded-full px-3 py-1 text-xs font-semibold ${
+                operationStatusStyles[operation.status] ||
+                "bg-slate-100 text-slate-600"
+              }`}
+            >
+              {operationStatusLabels[operation.status] ||
+                operation.status}
+            </span>
+          </div>
+
+          <div className="mt-4 border-t border-slate-100 pt-4">
+            <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Services ({operation.services?.length || 0})
+            </p>
+
+            {!operation.services?.length ? (
+              <p className="text-sm text-slate-400">
+                No active services.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {operation.services.map((service) => (
+                  <div
+                    key={service.id}
+                    className="rounded-xl border border-slate-100 bg-slate-50 p-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm font-semibold text-slate-800">
+                        {serviceTypeLabels[service.serviceType] ||
+                          service.serviceType}
+                      </p>
+
+                      <span
+                        className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${
+                          serviceStatusStyles[service.status] ||
+                          "bg-slate-100 text-slate-600"
+                        }`}
+                      >
+                        {serviceStatusLabels[service.status] ||
+                          service.status}
+                      </span>
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                      <div>
+                        <p className="text-slate-400">Origin</p>
+                        <p className="mt-1 font-medium text-slate-700">
+                          {service.origin || "—"}
+                        </p>
+                      </div>
+
+                      <div>
+                        <p className="text-slate-400">Destination</p>
+                        <p className="mt-1 font-medium text-slate-700">
+                          {service.destination || "—"}
+                        </p>
+                      </div>
+
+                      <div>
+                        <p className="text-slate-400">ETD</p>
+                        <p className="mt-1 font-medium text-slate-700">
+                          {formatDate(service.etd)}
+                        </p>
+                      </div>
+
+                      <div>
+                        <p className="text-slate-400">ETA</p>
+                        <p className="mt-1 font-medium text-slate-700">
+                          {formatDate(service.eta)}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="mt-4 text-right">
+            <Link
+              href={`/operations/${operation.id}`}
+              className="text-xs font-semibold text-[#062F5B] hover:underline"
+            >
+              View Operation Details →
+            </Link>
+          </div>
+        </div>
+      ))}
+    </div>
+  )}
+</section>
+
+      
 
         {/* Account Information */}
         <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 text-xs text-slate-400 sm:flex-row sm:items-center sm:justify-between">
@@ -574,10 +653,12 @@ async function handleStatusChange() {
             </h2>
 
             <p className="mt-3 text-sm leading-6 text-slate-600">
-              {customer.isActive
-                ? "This customer will no longer be available for new shipments. Existing customer information, contacts, and shipment history will remain intact."
-                : "This customer will become available for new shipments again. All existing customer information and shipment history will be preserved."}
-            </p>
+              
+{customer.isActive
+  ? "This customer will no longer be available for new operations. Existing customer information, contacts, and operation history will remain intact."
+  : "This customer will become available for new operations again. All existing customer information and operation history will be preserved."}
+
+               </p>
 
             <div className="mt-6 flex justify-end gap-3">
               <button

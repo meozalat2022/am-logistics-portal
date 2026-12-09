@@ -17,24 +17,6 @@ enum UserRole {
   VIEWER
 }
 
-enum ShipmentMode {
-  SEA
-  AIR
-  LAND
-}
-
-enum ShipmentStatus {
-  DRAFT
-  BOOKED
-  IN_TRANSIT
-  ARRIVED
-  CUSTOMS_CLEARANCE
-  OUT_FOR_DELIVERY
-  DELIVERED
-  ON_HOLD
-  CANCELLED
-}
-
 enum OperationStatus {
   OPEN
   IN_PROGRESS
@@ -71,6 +53,41 @@ enum ServiceStatus {
   CANCELLED
 }
 
+enum CRMActivityType {
+  VISIT
+  CALL
+  EMAIL
+  MEETING
+  FOLLOW_UP
+}
+
+enum CRMActivityStatus {
+  OPEN
+  COMPLETED
+  CANCELLED
+}
+
+enum CompanyType {
+  CUSTOMER
+  AGENT
+  SHIPPING_LINE
+  INLAND_CONTRACTOR
+  CUSTOMS_CLEARANCE_AGENT
+  CARRIER
+  SUPPLIER
+}
+
+enum AgentEvaluationSource {
+  MANUAL
+  INTERACTION_PROMPT
+}
+
+enum AgentInteractionType {
+  GENERAL
+  QUOTATION_RESPONSE
+  OPERATION_COMPLETION
+}
+
 model User {
   id        String   @id @default(cuid())
   name      String
@@ -81,16 +98,18 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  shipmentsCreated Shipment[]             @relation("ShipmentCreator")
-  statusChanges    ShipmentStatusHistory[]
-
-  operationsCreated Operation[] @relation("OperationCreator")
-  assignedServices  OperationService[] @relation("ServiceAssignee")
+  operationsCreated    Operation[]            @relation("OperationCreator")
+  assignedServices     OperationService[]     @relation("ServiceAssignee")
   serviceStatusChanges ServiceStatusHistory[] @relation("ServiceStatusChanger")
+  crmActivities        CRMActivity[]          @relation("CRMActivityCreator")
+  agentEvaluationsCreated AgentEvaluation[] @relation("AgentEvaluationCreator")
 }
 
-model Customer {
-  id          String   @id @default(cuid())
+model Company {
+  id           String        @id @default(cuid())
+  companyCode  String        @unique @default(dbgenerated("('AML-'::text || lpad(nextval('company_code_seq'::regclass)::text, 5, '0'::text))"))
+  companyTypes CompanyType[] @default([CUSTOMER])
+
   companyName String
   address     String?
   country     String?
@@ -101,37 +120,72 @@ model Customer {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  contacts   CustomerContact[]
-  shipments  Shipment[]
-  operations Operation[]
+  contacts      CompanyContact[]
+  operations    Operation[]
+  crmActivities CRMActivity[]
+
+  @@map("Customer")
+  agentEvaluations AgentEvaluation[] @relation("AgentEvaluations")
 }
 
-model CustomerContact {
-  id          String   @id @default(cuid())
-  customerId  String
-  fullName    String
-  jobTitle    String?
-  department  String?
-  email       String?
-  phone       String?
-  mobile      String?
-  whatsapp    String?
-  notes       String?
-  isPrimary   Boolean  @default(false)
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+model CompanyContact {
+  id         String   @id @default(cuid())
+  companyId  String   @map("customerId")
+  fullName   String
+  jobTitle   String?
+  department String?
+  email      String?
+  phone      String?
+  mobile     String?
+  whatsapp   String?
+  notes      String?
+  isPrimary  Boolean  @default(false)
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
-  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  company       Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  crmActivities CRMActivity[]
 
-  @@index([customerId])
+  @@index([companyId], map: "CustomerContact_customerId_idx")
   @@index([email])
+  @@map("CustomerContact")
+}
+
+model CRMActivity {
+  id          String  @id @default(cuid())
+  companyId   String  @map("customerId")
+  contactId   String?
+  createdById String
+
+  activityType   CRMActivityType
+  subject        String
+  activityDate   DateTime
+  notes          String?
+  outcome        String?
+  nextFollowUpAt DateTime?
+  status         CRMActivityStatus @default(OPEN)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company   Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  contact   CompanyContact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  createdBy User            @relation("CRMActivityCreator", fields: [createdById], references: [id])
+
+  @@index([companyId], map: "CRMActivity_customerId_idx")
+  @@index([contactId])
+  @@index([createdById])
+  @@index([activityDate])
+  @@index([nextFollowUpAt])
+  @@index([status])
+  @@index([activityType])
 }
 
 model Operation {
   id          String          @id @default(cuid())
   reference   String          @unique
-  customerId  String
+  companyId   String          @map("customerId")
   createdById String
   title       String?
   status      OperationStatus @default(OPEN)
@@ -140,23 +194,24 @@ model Operation {
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
 
-  customer  Customer          @relation(fields: [customerId], references: [id])
-  createdBy User              @relation("OperationCreator", fields: [createdById], references: [id])
+  company   Company            @relation(fields: [companyId], references: [id])
+  createdBy User               @relation("OperationCreator", fields: [createdById], references: [id])
   services  OperationService[]
 
-  @@index([customerId])
+  @@index([companyId], map: "Operation_customerId_idx")
   @@index([status])
   @@index([createdById])
   @@index([createdAt])
+  agentEvaluations AgentEvaluation[]
 }
 
 model OperationService {
-  id              String        @id @default(cuid())
-  operationId     String
-  serviceType     ServiceType
-  transportMode   TransportMode @default(NOT_APPLICABLE)
-  status          ServiceStatus @default(PENDING)
-  assignedToId    String?
+  id            String        @id @default(cuid())
+  operationId   String
+  serviceType   ServiceType
+  transportMode TransportMode @default(NOT_APPLICABLE)
+  status        ServiceStatus @default(PENDING)
+  assignedToId  String?
 
   origin          String?
   destination     String?
@@ -165,23 +220,22 @@ model OperationService {
   bookingNumber   String?
   containerNumber String?
 
-  etd             DateTime?
-  eta             DateTime?
+  etd DateTime?
+  eta DateTime?
 
-  revenue         Decimal? @db.Decimal(12, 2)
-  cost            Decimal? @db.Decimal(12, 2)
-  currency        String   @default("USD")
-  
+  revenue  Decimal? @db.Decimal(12, 2)
+  cost     Decimal? @db.Decimal(12, 2)
+  currency String   @default("USD")
 
-  notes           String?
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  notes      String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
   isArchived Boolean   @default(false)
-archivedAt DateTime?
+  archivedAt DateTime?
 
-  operation       Operation             @relation(fields: [operationId], references: [id], onDelete: Cascade)
-  assignedTo      User?                 @relation("ServiceAssignee", fields: [assignedToId], references: [id])
-  statusHistory   ServiceStatusHistory[]
+  operation     Operation              @relation(fields: [operationId], references: [id], onDelete: Cascade)
+  assignedTo    User?                  @relation("ServiceAssignee", fields: [assignedToId], references: [id])
+  statusHistory ServiceStatusHistory[]
 
   @@index([operationId])
   @@index([serviceType])
@@ -206,43 +260,31 @@ model ServiceStatusHistory {
   @@index([changedAt])
 }
 
-// Legacy shipment models retained temporarily for a safe transition.
-
-model Shipment {
-  id              String         @id @default(cuid())
-  reference       String         @unique
-  customerId      String
+model AgentEvaluation {
+  id              String   @id @default(cuid())
+  agentCompanyId  String
+  operationId     String?
   createdById     String
-  mode            ShipmentMode
-  status          ShipmentStatus @default(DRAFT)
-  origin          String
-  destination     String
-  carrier         String?
-  agent           String?
-  bookingNumber   String?
-  containerNumber String?
-  etd             DateTime?
-  eta             DateTime?
-  revenue         Decimal?       @db.Decimal(12, 2)
-  cost            Decimal?       @db.Decimal(12, 2)
-  currency        String         @default("USD")
-  notes           String?
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
 
-  customer      Customer                 @relation(fields: [customerId], references: [id])
-  createdBy     User                     @relation("ShipmentCreator", fields: [createdById], references: [id])
-  statusHistory ShipmentStatusHistory[]
-}
+  source          AgentEvaluationSource @default(MANUAL)
+  interactionType AgentInteractionType @default(GENERAL)
+  interactionDate DateTime @default(now())
 
-model ShipmentStatusHistory {
-  id          String         @id @default(cuid())
-  shipmentId  String
-  status      ShipmentStatus
-  note        String?
-  changedById String
-  changedAt   DateTime       @default(now())
+  responseSpeed       Int
+  cooperation         Int
+  quotationTimeliness Int
+  quotationQuality    Int
+  reliability         Int
 
-  shipment  Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
-  changedBy User     @relation(fields: [changedById], references: [id])
+  comments  String?
+  createdAt DateTime @default(now())
+
+  agent     Company   @relation("AgentEvaluations", fields: [agentCompanyId], references: [id])
+  operation Operation? @relation(fields: [operationId], references: [id])
+  createdBy User      @relation("AgentEvaluationCreator", fields: [createdById], references: [id])
+
+  @@index([agentCompanyId])
+  @@index([operationId])
+  @@index([createdById])
+  @@index([interactionDate])
 }

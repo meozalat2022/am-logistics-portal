@@ -4,13 +4,12 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
-// export const dynamic = "force-dynamic";
+// Do not add force-dynamic here.
+// The project uses Next.js cacheComponents.
 
 const allowedRoles = [
   "SUPER_ADMIN",
-  "OPERATIONS_MANAGER",
   "OPERATIONS_SPECIALIST",
-  "SALES_EXECUTIVE",
 ];
 
 const transportModes = {

@@ -6,14 +6,21 @@ import OperationsClient from "@/components/OperationsClient";
 
 export const instant = false;
 
+const allowedRoles = [
+  "SUPER_ADMIN",
+  "OPERATIONS_SPECIALIST",
+];
+
 export default async function OperationsPage() {
   const session = await getServerSession(authOptions);
 
-  if (!session) {
+  if (!session?.user) {
     redirect("/login");
   }
 
-  return (
-    <OperationsClient />
-  );
+  if (!allowedRoles.includes(session.user.role)) {
+    redirect("/dashboard");
+  }
+
+  return <OperationsClient />;
 }

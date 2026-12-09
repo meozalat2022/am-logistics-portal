@@ -6,12 +6,13 @@ import { prisma } from "@/lib/prisma";
 
 const allowedRoles = [
   "SUPER_ADMIN",
-  "OPERATIONS_MANAGER",
   "OPERATIONS_SPECIALIST",
   "SALES_EXECUTIVE",
 ];
 
 export async function GET(request) {
+  request.headers.get("cookie");
+
   try {
     const session = await getServerSession(authOptions);
 
@@ -22,24 +23,53 @@ export async function GET(request) {
       );
     }
 
+    if (!allowedRoles.includes(session.user.role)) {
+      return NextResponse.json(
+        { message: "You do not have permission to view customers" },
+        { status: 403 }
+      );
+    }
+
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("search")?.trim();
     const status = searchParams.get("status");
 
-    const customers = await prisma.customer.findMany({
+    const customers = await prisma.company.findMany({
       where: {
+        companyTypes: { has: "CUSTOMER" },
         ...(status === "active" ? { isActive: true } : {}),
         ...(status === "inactive" ? { isActive: false } : {}),
         ...(search
           ? {
               OR: [
-                { companyName: { contains: search, mode: "insensitive" } },
+                {
+                  companyName: {
+                    contains: search,
+                    mode: "insensitive",
+                  },
+                },
+                {
+                  companyCode: {
+                    contains: search,
+                    mode: "insensitive",
+                  },
+                },
                 {
                   contacts: {
                     some: {
                       OR: [
-                        { fullName: { contains: search, mode: "insensitive" } },
-                        { email: { contains: search, mode: "insensitive" } },
+                        {
+                          fullName: {
+                            contains: search,
+                            mode: "insensitive",
+                          },
+                        },
+                        {
+                          email: {
+                            contains: search,
+                            mode: "insensitive",
+                          },
+                        },
                       ],
                     },
                   },
@@ -51,10 +81,13 @@ export async function GET(request) {
       include: {
         contacts: {
           where: { isActive: true },
-          orderBy: [{ isPrimary: "desc" }, { fullName: "asc" }],
+          orderBy: [
+            { isPrimary: "desc" },
+            { fullName: "asc" },
+          ],
         },
         _count: {
-          select: { shipments: true },
+          select: { operations: true },
         },
       },
       orderBy: { createdAt: "desc" },
@@ -72,6 +105,8 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
+  request.headers.get("cookie");
+
   try {
     const session = await getServerSession(authOptions);
 
@@ -90,8 +125,10 @@ export async function POST(request) {
     }
 
     const body = await request.json();
-
-    const companyName = body.companyName?.trim();
+    const companyName =
+      typeof body.companyName === "string"
+        ? body.companyName.trim()
+        : "";
 
     if (!companyName) {
       return NextResponse.json(
@@ -126,7 +163,9 @@ export async function POST(request) {
       );
     }
 
-    const primaryContacts = contacts.filter((contact) => contact.isPrimary);
+    const primaryContacts = contacts.filter(
+      (contact) => contact.isPrimary
+    );
 
     if (primaryContacts.length > 1) {
       return NextResponse.json(
@@ -139,8 +178,9 @@ export async function POST(request) {
       contacts[0].isPrimary = true;
     }
 
-    const customer = await prisma.customer.create({
+    const customer = await prisma.company.create({
       data: {
+        companyTypes: ["CUSTOMER"],
         companyName,
         address: body.address?.trim() || null,
         country: body.country?.trim() || null,

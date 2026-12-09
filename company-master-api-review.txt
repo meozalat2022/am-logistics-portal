@@ -1,0 +1,1802 @@
+﻿
+========================================
+FILE: src\app\api\crm-activities\route.js
+========================================
+
+import { NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+
+const allowedRoles = ["SUPER_ADMIN", "SALES_EXECUTIVE"];
+
+const validActivityTypes = [
+  "VISIT",
+  "CALL",
+  "EMAIL",
+  "MEETING",
+  "FOLLOW_UP",
+];
+
+const validStatuses = ["OPEN", "COMPLETED", "CANCELLED"];
+
+function clean(value) {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function validDate(value) {
+  if (typeof value !== "string" || !value.trim()) return null;
+
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function activityInclude() {
+  return {
+    customer: {
+      select: {
+        id: true,
+        companyName: true,
+      },
+    },
+    contact: {
+      select: {
+        id: true,
+        fullName: true,
+        jobTitle: true,
+        email: true,
+        phone: true,
+      },
+    },
+    createdBy: {
+      select: {
+        id: true,
+        name: true,
+        role: true,
+      },
+    },
+  };
+}
+
+// GET /api/crm-activities
+export async function GET(request) {
+  try {
+    const session = await getServerSession(authOptions);
+
+    if (!session?.user) {
+      return NextResponse.json(
+        { message: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+
+    if (!allowedRoles.includes(session.user.role)) {
+      return NextResponse.json(
+        { message: "You do not have permission to view CRM activities" },
+        { status: 403 }
+      );
+    }
+
+    const { searchParams } = new URL(request.url);
+
+    const search = clean(searchParams.get("search"));
+    const customerId = clean(searchParams.get("customerId"));
+    const activityType = clean(searchParams.get("activityType"));
+    const status = clean(searchParams.get("status"));
+    const from = clean(searchParams.get("from"));
+    const to = clean(searchParams.get("to"));
+
+    if (activityType && !validActivityTypes.includes(activityType)) {
+      return NextResponse.json(
+        { message: "Invalid activity type" },
+        { status: 400 }
+      );
+    }
+
+    if (status && !validStatuses.includes(status)) {
+      return NextResponse.json(
+        { message: "Invalid activity status" },
+        { status: 400 }
+      );
+    }
+
+    const where = {
+      ...(session.user.role === "SALES_EXECUTIVE"
+        ? { createdById: session.user.id }
+        : {}),
+      ...(customerId ? { customerId } : {}),
+      ...(activityType ? { activityType } : {}),
+      ...(status ? { status } : {}),
+    };
+
+    if (search) {
+      where.OR = [
+        { subject: { contains: search, mode: "insensitive" } },
+        { notes: { contains: search, mode: "insensitive" } },
+        { outcome: { contains: search, mode: "insensitive" } },
+        {
+          customer: {
+            companyName: { contains: search, mode: "insensitive" },
+          },
+        },
+        {
+          contact: {
+            fullName: { contains: search, mode: "insensitive" },
+          },
+        },
+      ];
+    }
+
+    if (from || to) {
+      where.activityDate = {};
+
+      if (from) {
+        const fromDate = validDate(from);
+
+        if (!fromDate) {
+          return NextResponse.json(
+            { message: "Invalid start date" },
+            { status: 400 }
+          );
+        }
+
+        where.activityDate.gte = fromDate;
+      }
+
+      if (to) {
+        const toDate = validDate(to);
+
+        if (!toDate) {
+          return NextResponse.json(
+            { message: "Invalid end date" },
+            { status: 400 }
+          );
+        }
+
+        where.activityDate.lte = toDate;
+      }
+    }
+
+    const activities = await prisma.cRMActivity.findMany({
+      where,
+      include: activityInclude(),
+      orderBy: [
+        { activityDate: "desc" },
+        { createdAt: "desc" },
+      ],
+    });
+
+    return NextResponse.json({ activities });
+  } catch (error) {
+    console.error("GET CRM activities error:", error);
+
+    return NextResponse.json(
+      { message: "Unable to retrieve CRM activities" },
+      { status: 500 }
+    );
+  }
+}
+
+// POST /api/crm-activities
+export async function POST(request) {
+  try {
+    const session = await getServerSession(authOptions);
+
+    if (!session?.user) {
+      return NextResponse.json(
+        { message: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+
+    if (!allowedRoles.includes(session.user.role)) {
+      return NextResponse.json(
+        { message: "You do not have permission to create CRM activities" },
+        { status: 403 }
+      );
+    }
+
+    let body;
+
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { message: "Request body must contain valid JSON" },
+        { status: 400 }
+      );
+    }
+
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json(
+        { message: "Invalid request body" },
+        { status: 400 }
+      );
+    }
+
+    const customerId = clean(body.customerId);
+    const contactId = clean(body.contactId);
+    const activityType = clean(body.activityType);
+    const subject = clean(body.subject);
+    const activityDate = validDate(body.activityDate);
+    const notes = clean(body.notes);
+    const outcome = clean(body.outcome);
+    const nextFollowUpAt = body.nextFollowUpAt
+      ? validDate(body.nextFollowUpAt)
+      : null;
+
+    if (!customerId || !subject || !activityDate || !activityType) {
+      return NextResponse.json(
+        {
+          message:
+            "Customer, activity type, subject, and a valid activity date are required",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (!validActivityTypes.includes(activityType)) {
+      return NextResponse.json(
+        { message: "Invalid activity type" },
+        { status: 400 }
+      );
+    }
+
+    if (subject.length > 255 || notes.length > 5000 || outcome.length > 2000) {
+      return NextResponse.json(
+        { message: "One or more fields exceed the allowed length" },
+        { status: 400 }
+      );
+    }
+
+    if (body.nextFollowUpAt && !nextFollowUpAt) {
+      return NextResponse.json(
+        { message: "Invalid next follow-up date" },
+        { status: 400 }
+      );
+    }
+
+    const customer = await prisma.customer.findUnique({
+      where: { id: customerId },
+      select: {
+        id: true,
+        isActive: true,
+      },
+    });
+
+    if (!customer || !customer.isActive) {
+      return NextResponse.json(
+        { message: "Customer does not exist or is inactive" },
+        { status: 400 }
+      );
+    }
+
+    if (contactId) {
+      const contact = await prisma.customerContact.findFirst({
+        where: {
+          id: contactId,
+          customerId,
+          isActive: true,
+        },
+        select: { id: true },
+      });
+
+      if (!contact) {
+        return NextResponse.json(
+          { message: "The selected contact is invalid or inactive" },
+          { status: 400 }
+        );
+      }
+    }
+
+    const activity = await prisma.cRMActivity.create({
+      data: {
+        customerId,
+        contactId: contactId || null,
+        createdById: session.user.id,
+        activityType,
+        subject,
+        activityDate,
+        notes: notes || null,
+        outcome: outcome || null,
+        nextFollowUpAt,
+        status: "OPEN",
+      },
+      include: activityInclude(),
+    });
+
+    return NextResponse.json(
+      {
+        message: "CRM activity created successfully",
+        activity,
+      },
+      { status: 201 }
+    );
+  } catch (error) {
+    console.error("POST CRM activity error:", error);
+
+    return NextResponse.json(
+      { message: "Unable to create CRM activity" },
+      { status: 500 }
+    );
+  }
+}
+
+
+========================================
+FILE: src\app\api\crm-activities\[id]\route.js
+========================================
+
+import { NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+
+const allowedRoles = ["SUPER_ADMIN", "SALES_EXECUTIVE"];
+
+const validActivityTypes = [
+  "VISIT",
+  "CALL",
+  "EMAIL",
+  "MEETING",
+  "FOLLOW_UP",
+];
+
+const validStatuses = ["OPEN", "COMPLETED", "CANCELLED"];
+
+function clean(value) {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function validDate(value) {
+  if (typeof value !== "string" || !value.trim()) return null;
+
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function activityInclude() {
+  return {
+    customer: {
+      select: {
+        id: true,
+        companyName: true,
+      },
+    },
+    contact: {
+      select: {
+        id: true,
+        fullName: true,
+        jobTitle: true,
+        email: true,
+        phone: true,
+      },
+    },
+    createdBy: {
+      select: {
+        id: true,
+        name: true,
+        role: true,
+      },
+    },
+  };
+}
+
+// PATCH /api/crm-activities/[id]
+export async function PATCH(request, { params }) {
+  try {
+    const session = await getServerSession(authOptions);
+
+    if (!session?.user) {
+      return NextResponse.json(
+        { message: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+
+    if (!allowedRoles.includes(session.user.role)) {
+      return NextResponse.json(
+        { message: "You do not have permission to update CRM activities" },
+        { status: 403 }
+      );
+    }
+
+    const { id } = await params;
+
+    if (!id) {
+      return NextResponse.json(
+        { message: "Activity ID is required" },
+        { status: 400 }
+      );
+    }
+
+    let body;
+
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { message: "Request body must contain valid JSON" },
+        { status: 400 }
+      );
+    }
+
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json(
+        { message: "Invalid request body" },
+        { status: 400 }
+      );
+    }
+
+    const ownershipFilter =
+      session.user.role === "SALES_EXECUTIVE"
+        ? { createdById: session.user.id }
+        : {};
+
+    const existingActivity = await prisma.cRMActivity.findFirst({
+      where: {
+        id,
+        ...ownershipFilter,
+      },
+      select: {
+        id: true,
+        customerId: true,
+      },
+    });
+
+    if (!existingActivity) {
+      return NextResponse.json(
+        { message: "Activity not found or you do not have permission to update it" },
+        { status: 404 }
+      );
+    }
+
+    const data = {};
+
+    if (Object.hasOwn(body, "customerId")) {
+      const customerId = clean(body.customerId);
+
+      if (!customerId) {
+        return NextResponse.json(
+          { message: "A valid customer is required" },
+          { status: 400 }
+        );
+      }
+
+      const customer = await prisma.customer.findUnique({
+        where: { id: customerId },
+        select: { id: true, isActive: true },
+      });
+
+      if (!customer || !customer.isActive) {
+        return NextResponse.json(
+          { message: "Customer does not exist or is inactive" },
+          { status: 400 }
+        );
+      }
+
+      data.customerId = customerId;
+    }
+
+    const finalCustomerId = data.customerId || existingActivity.customerId;
+
+    if (Object.hasOwn(body, "contactId")) {
+      const contactId = clean(body.contactId);
+
+      if (contactId) {
+        const contact = await prisma.customerContact.findFirst({
+          where: {
+            id: contactId,
+            customerId: finalCustomerId,
+            isActive: true,
+          },
+          select: { id: true },
+        });
+
+        if (!contact) {
+          return NextResponse.json(
+            { message: "The selected contact is invalid, inactive, or does not belong to this customer" },
+            { status: 400 }
+          );
+        }
+
+        data.contactId = contactId;
+      } else {
+        data.contactId = null;
+      }
+    } else if (data.customerId) {
+      // Clear the previous contact if the customer is changed.
+      data.contactId = null;
+    }
+
+    if (Object.hasOwn(body, "activityType")) {
+      const activityType = clean(body.activityType);
+
+      if (!validActivityTypes.includes(activityType)) {
+        return NextResponse.json(
+          { message: "Invalid activity type" },
+          { status: 400 }
+        );
+      }
+
+      data.activityType = activityType;
+    }
+
+    if (Object.hasOwn(body, "subject")) {
+      const subject = clean(body.subject);
+
+      if (!subject || subject.length > 255) {
+        return NextResponse.json(
+          { message: "Subject is required and cannot exceed 255 characters" },
+          { status: 400 }
+        );
+      }
+
+      data.subject = subject;
+    }
+
+    if (Object.hasOwn(body, "activityDate")) {
+      const activityDate = validDate(body.activityDate);
+
+      if (!activityDate) {
+        return NextResponse.json(
+          { message: "A valid activity date is required" },
+          { status: 400 }
+        );
+      }
+
+      data.activityDate = activityDate;
+    }
+
+    if (Object.hasOwn(body, "notes")) {
+      if (body.notes !== null && typeof body.notes !== "string") {
+        return NextResponse.json(
+          { message: "Notes must be text" },
+          { status: 400 }
+        );
+      }
+
+      const notes = clean(body.notes);
+
+      if (notes.length > 5000) {
+        return NextResponse.json(
+          { message: "Notes cannot exceed 5,000 characters" },
+          { status: 400 }
+        );
+      }
+
+      data.notes = notes || null;
+    }
+
+    if (Object.hasOwn(body, "outcome")) {
+      if (body.outcome !== null && typeof body.outcome !== "string") {
+        return NextResponse.json(
+          { message: "Outcome must be text" },
+          { status: 400 }
+        );
+      }
+
+      const outcome = clean(body.outcome);
+
+      if (outcome.length > 2000) {
+        return NextResponse.json(
+          { message: "Outcome cannot exceed 2,000 characters" },
+          { status: 400 }
+        );
+      }
+
+      data.outcome = outcome || null;
+    }
+
+    if (Object.hasOwn(body, "nextFollowUpAt")) {
+      if (body.nextFollowUpAt === null || body.nextFollowUpAt === "") {
+        data.nextFollowUpAt = null;
+      } else {
+        const nextFollowUpAt = validDate(body.nextFollowUpAt);
+
+        if (!nextFollowUpAt) {
+          return NextResponse.json(
+            { message: "Invalid next follow-up date" },
+            { status: 400 }
+          );
+        }
+
+        data.nextFollowUpAt = nextFollowUpAt;
+      }
+    }
+
+    if (Object.hasOwn(body, "status")) {
+      const status = clean(body.status);
+
+      if (!validStatuses.includes(status)) {
+        return NextResponse.json(
+          { message: "Invalid activity status" },
+          { status: 400 }
+        );
+      }
+
+      data.status = status;
+    }
+
+    if (Object.keys(data).length === 0) {
+      return NextResponse.json(
+        { message: "No valid changes were provided" },
+        { status: 400 }
+      );
+    }
+
+    const activity = await prisma.cRMActivity.update({
+      where: { id },
+      data,
+      include: activityInclude(),
+    });
+
+    return NextResponse.json({
+      message: "CRM activity updated successfully",
+      activity,
+    });
+  } catch (error) {
+    console.error("PATCH CRM activity error:", error);
+
+    return NextResponse.json(
+      { message: "Unable to update CRM activity" },
+      { status: 500 }
+    );
+  }
+}
+
+
+========================================
+FILE: src\app\api\operations\route.js
+========================================
+
+import { NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+
+
+const allowedRoles = [
+    "SUPER_ADMIN",
+    "OPERATIONS_SPECIALIST",
+];
+
+const validServiceTypes = [
+    "FCL",
+    "LCL",
+    "AIR_FREIGHT",
+    "LAND_TRANSPORTATION",
+    "CUSTOMS_CLEARANCE",
+    "IOR",
+];
+
+const validOperationStatuses = [
+    "OPEN",
+    "IN_PROGRESS",
+    "COMPLETED",
+    "ON_HOLD",
+    "CANCELLED",
+];
+
+const serviceTransportModes = {
+    FCL: "SEA",
+    LCL: "SEA",
+    AIR_FREIGHT: "AIR",
+    LAND_TRANSPORTATION: "LAND",
+    CUSTOMS_CLEARANCE: "NOT_APPLICABLE",
+    IOR: "NOT_APPLICABLE",
+};
+
+const validCurrencies = ["USD", "EUR", "EGP", "GBP", "AED", "SAR", "CNY"];
+
+
+
+function optionalText(value, fieldName, maxLength = 500) {
+    if (value === undefined || value === null || value === "") {
+        return null;
+    }
+
+    if (typeof value !== "string") {
+        throw new Error(`${fieldName} must be text.`);
+    }
+
+    const trimmed = value.trim();
+
+    if (trimmed.length > maxLength) {
+        throw new Error(`${fieldName} cannot exceed ${maxLength} characters.`);
+    }
+
+    return trimmed || null;
+}
+
+function validDate(value, fieldName) {
+    if (value === undefined || value === null || value === "") {
+        return null;
+    }
+
+    if (typeof value !== "string") {
+        throw new Error(`${fieldName} must be a valid date.`);
+    }
+
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) {
+        throw new Error(`${fieldName} must be a valid date.`);
+    }
+
+    return date;
+}
+
+function validAmount(value, fieldName) {
+    if (value === undefined || value === null || value === "") {
+        return null;
+    }
+
+    const amountString = String(value).trim();
+
+    if (!/^\d+(\.\d{1,2})?$/.test(amountString)) {
+        throw new Error(
+            `${fieldName} must be a non-negative amount with up to 2 decimal places.`
+        );
+    }
+
+    const amount = Number(amountString);
+
+    if (!Number.isFinite(amount)) {
+        throw new Error(`${fieldName} must be a valid amount.`);
+    }
+
+    return amount.toFixed(2);
+}
+
+// GET /api/operations
+export async function GET(request) {
+    try {
+        const session = await getServerSession(authOptions);
+
+        if (!session?.user) {
+            return NextResponse.json(
+                { error: "Unauthorized." },
+                { status: 401 }
+            );
+        }
+
+        if (!allowedRoles.includes(session.user.role)) {
+            return NextResponse.json(
+                { error: "You are not authorized to view operations." },
+                { status: 403 }
+            );
+        }
+
+        const { searchParams } = new URL(request.url);
+
+        const search = searchParams.get("search")?.trim() || "";
+        const status = searchParams.get("status") || "";
+        const serviceType = searchParams.get("serviceType") || "";
+        if (status && !validOperationStatuses.includes(status)) {
+            return NextResponse.json(
+                { error: "Invalid operation status filter." },
+                { status: 400 }
+            );
+        }
+
+        if (serviceType && !validServiceTypes.includes(serviceType)) {
+            return NextResponse.json(
+                { error: "Invalid service type filter." },
+                { status: 400 }
+            );
+        }
+
+        const where = {
+            ...(status ? { status } : {}),
+            ...(serviceType
+                ? {
+                    services: {
+                        some: {
+                            serviceType,
+                            isArchived: false,
+                        },
+                    },
+                }
+                : {}),
+            ...(search
+                ? {
+                    OR: [
+                        {
+                            reference: {
+                                contains: search,
+                                mode: "insensitive",
+                            },
+                        },
+                        {
+                            title: {
+                                contains: search,
+                                mode: "insensitive",
+                            },
+                        },
+                        {
+                            customer: {
+                                companyName: {
+                                    contains: search,
+                                    mode: "insensitive",
+                                },
+                            },
+                        },
+                        {
+                            services: {
+                                some: {
+                                    isArchived: false,
+                                    OR: [
+                                        {
+                                            origin: {
+                                                contains: search,
+                                                mode: "insensitive",
+                                            },
+                                        },
+                                        {
+                                            destination: {
+                                                contains: search,
+                                                mode: "insensitive",
+                                            },
+                                        },
+                                        {
+                                            bookingNumber: {
+                                                contains: search,
+                                                mode: "insensitive",
+                                            },
+                                        },
+                                        {
+                                            containerNumber: {
+                                                contains: search,
+                                                mode: "insensitive",
+                                            },
+                                        },
+                                    ],
+                                },
+                            },
+                        },
+                    ],
+                }
+                : {}),
+        };
+
+        const operations = await prisma.operation.findMany({
+            where,
+            include: {
+                customer: {
+                    select: {
+                        id: true,
+                        companyName: true,
+                        country: true,
+                    },
+                },
+                createdBy: {
+                    select: {
+                        id: true,
+                        name: true,
+                    },
+                },
+                services: {
+                    where: {
+                        isArchived: false,
+                    },
+                    include: {
+                        assignedTo: {
+                            select: {
+                                id: true,
+                                name: true,
+                            },
+                        },
+                        statusHistory: {
+                            orderBy: { changedAt: "desc" },
+                            take: 5,
+                            include: {
+                                changedBy: {
+                                    select: {
+                                        id: true,
+                                        name: true,
+                                    },
+                                },
+                            },
+                        },
+                    },
+                    orderBy: { createdAt: "asc" },
+                },
+            },
+            orderBy: { createdAt: "desc" },
+        });
+
+        return NextResponse.json({ operations });
+    } catch (error) {
+        console.error("GET operations error:", error);
+
+        return NextResponse.json(
+            { error: "Failed to retrieve operations." },
+            { status: 500 }
+        );
+    }
+}
+
+// POST /api/operations
+export async function POST(request) {
+    try {
+        const session = await getServerSession(authOptions);
+
+        if (!session?.user) {
+            return NextResponse.json(
+                { error: "Unauthorized." },
+                { status: 401 }
+            );
+        }
+
+        if (!allowedRoles.includes(session.user.role)) {
+            return NextResponse.json(
+                { error: "You do not have permission to create operations." },
+                { status: 403 }
+            );
+        }
+
+        let body;
+
+        try {
+            body = await request.json();
+        } catch {
+            return NextResponse.json(
+                { error: "Request body must contain valid JSON." },
+                { status: 400 }
+            );
+        }
+
+        if (!body || typeof body !== "object" || Array.isArray(body)) {
+            return NextResponse.json(
+                { error: "Invalid request body." },
+                { status: 400 }
+            );
+        }
+
+        const {
+            reference,
+            customerId,
+            title,
+            description,
+            notes,
+            services,
+        } = body;
+
+        if (
+            typeof reference !== "string" ||
+            !reference.trim() ||
+            typeof customerId !== "string" ||
+            !customerId.trim() ||
+            !Array.isArray(services) ||
+            services.length === 0
+        ) {
+            return NextResponse.json(
+                {
+                    error: "A valid reference, customer, and at least one service are required.",
+                },
+                { status: 400 }
+            );
+        }
+
+        if (
+            !services.every(
+                (service) =>
+                    service !== null &&
+                    typeof service === "object" &&
+                    !Array.isArray(service)
+            )
+        ) {
+            return NextResponse.json(
+                { error: "Every service must be a valid object." },
+                { status: 400 }
+            );
+        }
+
+        if (reference.trim().length > 50) {
+            return NextResponse.json(
+                { error: "Reference cannot exceed 50 characters." },
+                { status: 400 }
+            );
+        }
+
+        const customer = await prisma.customer.findUnique({
+            where: { id: customerId },
+            select: { id: true, isActive: true },
+        });
+
+        if (!customer || !customer.isActive) {
+            return NextResponse.json(
+                { error: "Customer does not exist or is inactive." },
+                { status: 400 }
+            );
+        }
+
+        const existingOperation = await prisma.operation.findUnique({
+            where: { reference: reference.trim() },
+            select: { id: true },
+        });
+
+        if (existingOperation) {
+            return NextResponse.json(
+                { error: "This operation reference already exists." },
+                { status: 409 }
+            );
+        }
+
+        let serviceData;
+
+        try {
+            serviceData = services.map((service, index) => {
+                const serviceNumber = index + 1;
+
+                if (!validServiceTypes.includes(service.serviceType)) {
+                    throw new Error(`Service ${serviceNumber}: Invalid service type.`);
+                }
+
+                const assignedToId = optionalText(
+                    service.assignedToId,
+                    `Service ${serviceNumber} assigned employee`,
+                    100
+                );
+
+                const etd = validDate(service.etd, `Service ${serviceNumber} ETD`);
+                const eta = validDate(service.eta, `Service ${serviceNumber} ETA`);
+
+                if (etd && eta && eta < etd) {
+                    throw new Error(
+                        `Service ${serviceNumber}: ETA cannot be earlier than ETD.`
+                    );
+                }
+
+                const currency =
+                    typeof service.currency === "string" && service.currency.trim()
+                        ? service.currency.trim().toUpperCase()
+                        : "USD";
+
+                if (!validCurrencies.includes(currency)) {
+                    throw new Error(
+                        `Service ${serviceNumber}: Unsupported currency "${currency}".`
+                    );
+                }
+
+                return {
+                    serviceType: service.serviceType,
+                    transportMode: serviceTransportModes[service.serviceType],
+                    status: "PENDING",
+                    assignedToId,
+
+                    origin: optionalText(
+                        service.origin,
+                        `Service ${serviceNumber} origin`,
+                        255
+                    ),
+                    destination: optionalText(
+                        service.destination,
+                        `Service ${serviceNumber} destination`,
+                        255
+                    ),
+                    carrier: optionalText(
+                        service.carrier,
+                        `Service ${serviceNumber} carrier`,
+                        255
+                    ),
+                    agent: optionalText(
+                        service.agent,
+                        `Service ${serviceNumber} agent`,
+                        255
+                    ),
+                    bookingNumber: optionalText(
+                        service.bookingNumber,
+                        `Service ${serviceNumber} booking number`,
+                        100
+                    ),
+                    containerNumber: optionalText(
+                        service.containerNumber,
+                        `Service ${serviceNumber} container number`,
+                        100
+                    ),
+
+                    etd,
+                    eta,
+
+                    revenue: validAmount(
+                        service.revenue,
+                        `Service ${serviceNumber} revenue`
+                    ),
+                    cost: validAmount(
+                        service.cost,
+                        `Service ${serviceNumber} cost`
+                    ),
+                    currency,
+
+                    notes: optionalText(
+                        service.notes,
+                        `Service ${serviceNumber} notes`,
+                        2000
+                    ),
+
+                    statusHistory: {
+                        create: {
+                            status: "PENDING",
+                            note: "Service created.",
+                            changedById: session.user.id,
+                        },
+                    },
+                };
+            });
+        } catch (validationError) {
+            return NextResponse.json(
+                { error: validationError.message },
+                { status: 400 }
+            );
+        }
+
+        const assignedIds = [
+            ...new Set(
+                serviceData
+                    .map((service) => service.assignedToId)
+                    .filter(Boolean)
+            ),
+        ];
+
+
+        if (assignedIds.length > 0) {
+            const activeUsers = await prisma.user.findMany({
+                where: {
+                    id: { in: assignedIds },
+                    isActive: true,
+                    role: {
+                        in: [
+                            "SUPER_ADMIN",
+                            "OPERATIONS_SPECIALIST",
+                        ],
+                    },
+                },
+                select: { id: true },
+            });
+
+            if (activeUsers.length !== assignedIds.length) {
+                return NextResponse.json(
+                    {
+                        error:
+                            "One or more assigned employees are invalid, inactive, or not eligible for operational assignments.",
+                    },
+                    { status: 400 }
+                );
+            }
+        }
+
+        const operation = await prisma.operation.create({
+            data: {
+                reference: reference.trim(),
+                customerId: customerId.trim(),
+                createdById: session.user.id,
+                title: optionalText(title, "Operation title", 255),
+                description: optionalText(description, "Operation description", 2000),
+                notes: optionalText(notes, "Operation notes", 5000),
+                status: "OPEN",
+                services: {
+                    create: serviceData,
+                },
+            },
+            include: {
+                customer: {
+                    select: {
+                        id: true,
+                        companyName: true,
+                    },
+                },
+                createdBy: {
+                    select: {
+                        id: true,
+                        name: true,
+                    },
+                },
+                services: {
+                    include: {
+                        assignedTo: {
+                            select: {
+                                id: true,
+                                name: true,
+                            },
+                        },
+                        statusHistory: true,
+                    },
+                },
+            },
+        });
+
+        return NextResponse.json(
+            {
+                message: "Operation created successfully.",
+                operation,
+            },
+            { status: 201 }
+        );
+    } catch (error) {
+        console.error("POST operations error:", error);
+
+        if (error.code === "P2002") {
+            return NextResponse.json(
+                { error: "This operation reference already exists." },
+                { status: 409 }
+            );
+        }
+
+        return NextResponse.json(
+            { error: "Failed to create operation." },
+            { status: 500 }
+        );
+    }
+}
+
+
+========================================
+FILE: src\app\api\operations\[id]\route.js
+========================================
+import { NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+
+const allowedRoles = [
+  "SUPER_ADMIN",
+  "OPERATIONS_SPECIALIST",
+];
+
+const validStatuses = [
+  "OPEN",
+  "IN_PROGRESS",
+  "COMPLETED",
+  "ON_HOLD",
+  "CANCELLED",
+];
+
+function optionalText(value, field, maxLength) {
+  if (typeof value !== "string") {
+    throw new Error(`${field} must be text.`);
+  }
+
+  const trimmed = value.trim();
+
+  if (trimmed.length > maxLength) {
+    throw new Error(`${field} cannot exceed ${maxLength} characters.`);
+  }
+
+  return trimmed || null;
+}
+
+export async function PATCH(request, { params }) {
+  try {
+    const session = await getServerSession(authOptions);
+
+    if (!session?.user) {
+      return NextResponse.json(
+        { error: "Unauthorized." },
+        { status: 401 }
+      );
+    }
+
+    if (!allowedRoles.includes(session.user.role)) {
+      return NextResponse.json(
+        { error: "You do not have permission to update operations." },
+        { status: 403 }
+      );
+    }
+
+    const { id } = await params;
+
+    let body;
+
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: "Request body must contain valid JSON." },
+        { status: 400 }
+      );
+    }
+
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json(
+        { error: "Invalid request body." },
+        { status: 400 }
+      );
+    }
+
+    const existing = await prisma.operation.findUnique({
+      where: { id },
+      select: { id: true, reference: true },
+    });
+
+    if (!existing) {
+      return NextResponse.json(
+        { error: "Operation not found." },
+        { status: 404 }
+      );
+    }
+
+    const data = {};
+
+    try {
+      if (Object.hasOwn(body, "reference")) {
+        if (
+          typeof body.reference !== "string" ||
+          !body.reference.trim() ||
+          body.reference.trim().length > 50
+        ) {
+          throw new Error(
+            "A valid operation reference is required (maximum 50 characters)."
+          );
+        }
+
+        data.reference = body.reference.trim();
+      }
+
+      if (Object.hasOwn(body, "customerId")) {
+        if (
+          typeof body.customerId !== "string" ||
+          !body.customerId.trim()
+        ) {
+          throw new Error("A valid customer is required.");
+        }
+
+        const customer = await prisma.customer.findUnique({
+          where: { id: body.customerId.trim() },
+          select: { id: true, isActive: true },
+        });
+
+        if (!customer || !customer.isActive) {
+          throw new Error("Customer does not exist or is inactive.");
+        }
+
+        data.customerId = customer.id;
+      }
+
+      if (Object.hasOwn(body, "title")) {
+        data.title =
+          body.title === null || body.title === ""
+            ? null
+            : optionalText(body.title, "Title", 255);
+      }
+
+      if (Object.hasOwn(body, "description")) {
+        data.description =
+          body.description === null || body.description === ""
+            ? null
+            : optionalText(body.description, "Description", 2000);
+      }
+
+      if (Object.hasOwn(body, "notes")) {
+        data.notes =
+          body.notes === null || body.notes === ""
+            ? null
+            : optionalText(body.notes, "Notes", 5000);
+      }
+
+      if (Object.hasOwn(body, "status")) {
+        if (!validStatuses.includes(body.status)) {
+          throw new Error("Invalid operation status.");
+        }
+
+        data.status = body.status;
+      }
+    } catch (error) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: 400 }
+      );
+    }
+
+    if (Object.keys(data).length === 0) {
+      return NextResponse.json(
+        { error: "No valid fields were provided for updating." },
+        { status: 400 }
+      );
+    }
+
+    const updated = await prisma.operation.update({
+      where: { id },
+      data,
+      include: {
+        customer: true,
+        services: true,
+      },
+    });
+
+    return NextResponse.json({
+      message: "Operation updated successfully.",
+      operation: updated,
+    });
+  } catch (error) {
+    console.error("PATCH operation error:", error);
+
+    if (error.code === "P2002") {
+      return NextResponse.json(
+        { error: "This operation reference already exists." },
+        { status: 409 }
+      );
+    }
+
+    return NextResponse.json(
+      { error: "Failed to update operation." },
+      { status: 500 }
+    );
+  }
+}
+
+========================================
+FILE: src\app\api\shipments\route.js
+========================================
+
+import { NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+
+const readRoles = [
+  "SUPER_ADMIN",
+  "OPERATIONS_SPECIALIST",
+];
+
+const writeRoles = [
+  "SUPER_ADMIN",
+  "OPERATIONS_SPECIALIST",
+];
+
+export async function GET(request) {
+  try {
+    const session = await getServerSession(authOptions);
+
+    if (!session?.user) {
+      return NextResponse.json(
+        { message: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+if (!readRoles.includes(session.user.role)) {
+  return NextResponse.json(
+    { message: "You do not have permission to view shipments" },
+    { status: 403 }
+  );
+}
+
+
+    const { searchParams } = new URL(request.url);
+    const search = searchParams.get("search")?.trim() || "";
+    const status = searchParams.get("status") || "";
+    const mode = searchParams.get("mode") || "";
+
+    const where = {
+      ...(status ? { status } : {}),
+      ...(mode ? { mode } : {}),
+      ...(search
+        ? {
+            OR: [
+              { reference: { contains: search, mode: "insensitive" } },
+              { origin: { contains: search, mode: "insensitive" } },
+              { destination: { contains: search, mode: "insensitive" } },
+              {
+                customer: {
+                  companyName: { contains: search, mode: "insensitive" },
+                },
+              },
+            ],
+          }
+        : {}),
+    };
+
+    const shipments = await prisma.shipment.findMany({
+      where,
+      include: {
+        customer: {
+          select: {
+            id: true,
+            companyName: true,
+          },
+        },
+        createdBy: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        statusHistory: {
+          orderBy: { changedAt: "desc" },
+          take: 1,
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    return NextResponse.json({ shipments });
+  } catch (error) {
+    console.error("GET shipments error:", error);
+
+    return NextResponse.json(
+      { message: "Unable to retrieve shipments" },
+      { status: 500 }
+    );
+  }
+}
+
+
+
+
+export async function POST(request) {
+  try {
+    const session = await getServerSession(authOptions);
+
+    if (!session?.user) {
+      return NextResponse.json(
+        { message: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+
+    if (!writeRoles.includes(session.user.role)) {
+      return NextResponse.json(
+        { message: "You do not have permission to create shipments" },
+        { status: 403 }
+      );
+    }
+
+    let body;
+
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { message: "Invalid request data" },
+        { status: 400 }
+      );
+    }
+
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json(
+        { message: "Invalid shipment data" },
+        { status: 400 }
+      );
+    }
+
+    // Required fields
+    const requiredFields = [
+      "reference",
+      "customerId",
+      "mode",
+      "origin",
+      "destination",
+    ];
+
+    for (const field of requiredFields) {
+      if (
+        typeof body[field] !== "string" ||
+        !body[field].trim()
+      ) {
+        return NextResponse.json(
+          { message: `${field} is required` },
+          { status: 400 }
+        );
+      }
+    }
+
+    // Freight mode validation
+    if (!["SEA", "AIR", "LAND"].includes(body.mode)) {
+      return NextResponse.json(
+        { message: "Invalid shipment mode" },
+        { status: 400 }
+      );
+    }
+
+    // Currency validation
+    const allowedCurrencies = [
+      "USD", "EUR", "EGP", "GBP", "AED", "SAR", "CNY",
+    ];
+
+    const currency = body.currency?.trim() || "USD";
+
+    if (!allowedCurrencies.includes(currency)) {
+      return NextResponse.json(
+        { message: "Invalid currency" },
+        { status: 400 }
+      );
+    }
+
+    // Financial validation
+    function validateAmount(value, fieldName) {
+      if (value === "" || value == null) return null;
+
+      const amount = Number(value);
+
+      if (
+        !Number.isFinite(amount) ||
+        amount < 0 ||
+        amount > 9999999999.99 ||
+        !/^\d+(\.\d{1,2})?$/.test(String(value).trim())
+      ) {
+        throw new Error(
+          `${fieldName} must be a valid non-negative amount with up to 2 decimal places`
+        );
+      }
+
+      return amount;
+    }
+
+    let revenue;
+    let cost;
+
+    try {
+      revenue = validateAmount(body.revenue, "Revenue");
+      cost = validateAmount(body.cost, "Cost");
+    } catch (error) {
+      return NextResponse.json(
+        { message: error.message },
+        { status: 400 }
+      );
+    }
+
+    // Date validation
+    function validateDate(value, fieldName) {
+      if (!value) return null;
+
+      if (
+        typeof value !== "string" ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(value)
+      ) {
+        throw new Error(`${fieldName} must be a valid date`);
+      }
+
+      const date = new Date(`${value}T00:00:00.000Z`);
+
+      if (
+        Number.isNaN(date.getTime()) ||
+        date.toISOString().slice(0, 10) !== value
+      ) {
+        throw new Error(`${fieldName} must be a valid date`);
+      }
+
+      return date;
+    }
+
+    let etd;
+    let eta;
+
+    try {
+      etd = validateDate(body.etd, "ETD");
+      eta = validateDate(body.eta, "ETA");
+
+      if (etd && eta && eta < etd) {
+        throw new Error("ETA cannot be earlier than ETD");
+      }
+    } catch (error) {
+      return NextResponse.json(
+        { message: error.message },
+        { status: 400 }
+      );
+    }
+
+    // Check customer exists and is active
+    const customer = await prisma.customer.findUnique({
+      where: { id: body.customerId.trim() },
+      select: {
+        id: true,
+        isActive: true,
+      },
+    });
+
+    if (!customer) {
+      return NextResponse.json(
+        { message: "Customer not found" },
+        { status: 404 }
+      );
+    }
+
+    if (!customer.isActive) {
+      return NextResponse.json(
+        {
+          message:
+            "Inactive customers cannot be assigned to new shipments",
+        },
+        { status: 400 }
+      );
+    }
+
+    const reference = body.reference.trim();
+
+    // Check duplicate reference
+    const existingShipment = await prisma.shipment.findUnique({
+      where: { reference },
+      select: { id: true },
+    });
+
+    if (existingShipment) {
+      return NextResponse.json(
+        { message: "Shipment reference already exists" },
+        { status: 409 }
+      );
+    }
+
+    // Create shipment and initial status history
+    const shipment = await prisma.$transaction(async (tx) => {
+      const created = await tx.shipment.create({
+        data: {
+          reference,
+          customerId: customer.id,
+          createdById: session.user.id,
+          mode: body.mode,
+          origin: body.origin.trim(),
+          destination: body.destination.trim(),
+          carrier:
+            typeof body.carrier === "string"
+              ? body.carrier.trim() || null
+              : null,
+          agent:
+            typeof body.agent === "string"
+              ? body.agent.trim() || null
+              : null,
+          bookingNumber:
+            typeof body.bookingNumber === "string"
+              ? body.bookingNumber.trim() || null
+              : null,
+          containerNumber:
+            typeof body.containerNumber === "string"
+              ? body.containerNumber.trim() || null
+              : null,
+          etd,
+          eta,
+          revenue,
+          cost,
+          currency,
+          notes:
+            typeof body.notes === "string"
+              ? body.notes.trim() || null
+              : null,
+        },
+        include: {
+          customer: {
+            select: {
+              id: true,
+              companyName: true,
+            },
+          },
+        },
+      });
+
+      await tx.shipmentStatusHistory.create({
+        data: {
+          shipmentId: created.id,
+          status: created.status,
+          note: "Shipment created",
+          changedById: session.user.id,
+        },
+      });
+
+      return created;
+    });
+
+    return NextResponse.json(
+      {
+        message: "Shipment created successfully",
+        shipment,
+      },
+      { status: 201 }
+    );
+  } catch (error) {
+    console.error("POST shipment error:", error);
+
+    if (error.code === "P2002") {
+      return NextResponse.json(
+        { message: "Shipment reference already exists" },
+        { status: 409 }
+      );
+    }
+
+    return NextResponse.json(
+      { message: "Unable to create shipment" },
+      { status: 500 }
+    );
+  }
+}
+
+

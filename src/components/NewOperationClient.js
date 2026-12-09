@@ -228,7 +228,7 @@ async function handleSubmit() {
               type="text"
               value={title}
               onChange={(event) => setTitle(event.target.value)}
-              placeholder="e.g. Import shipment for ABC Trading"
+placeholder="e.g. Import operation for ABC Trading"
               maxLength={200}
               className="w-full rounded-lg border border-gray-300 px-3 py-3 text-sm outline-none focus:border-[#062F5B]"
             />
