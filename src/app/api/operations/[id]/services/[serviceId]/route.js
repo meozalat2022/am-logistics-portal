@@ -96,6 +96,8 @@ function validAmount(value, field) {
 }
 
 export async function PATCH(request, { params }) {
+  request.headers.get("cookie");
+
   try {
     const session = await getServerSession(authOptions);
 
@@ -193,6 +195,63 @@ export async function PATCH(request, { params }) {
         data.assignedToId = assignedToId;
       }
 
+      if (Object.hasOwn(body, "agentCompanyId")) {
+        const agentCompanyId = optionalText(
+          body.agentCompanyId,
+          "Agent",
+          100
+        );
+
+        if (agentCompanyId) {
+          const agentCompany = await prisma.company.findFirst({
+            where: {
+              id: agentCompanyId,
+              companyTypes: { has: "AGENT" },
+              isActive: true,
+            },
+            select: { id: true },
+          });
+
+          if (!agentCompany) {
+            throw new Error(
+              "Selected agent does not exist, is inactive, or is not registered as an Agent."
+            );
+          }
+        }
+
+        data.agentCompanyId = agentCompanyId;
+      }
+
+
+
+
+      if (Object.hasOwn(body, "carrierCompanyId")) {
+  const carrierCompanyId = optionalText(
+    body.carrierCompanyId,
+    "Registered Carrier",
+    100
+  );
+
+  if (carrierCompanyId) {
+    const carrierCompany = await prisma.company.findFirst({
+      where: {
+        id: carrierCompanyId,
+        companyTypes: { has: "CARRIER" },
+        isActive: true,
+      },
+      select: { id: true },
+    });
+
+    if (!carrierCompany) {
+      throw new Error(
+        "Selected Carrier does not exist, is inactive, or is not registered as a Carrier."
+      );
+    }
+  }
+
+  data.carrierCompanyId = carrierCompanyId;
+}
+      
       const textFields = {
         origin: 255,
         destination: 255,
@@ -304,9 +363,25 @@ export async function PATCH(request, { params }) {
         });
       }
 
-      return tx.operationService.findUnique({
+            return tx.operationService.findUnique({
         where: { id: serviceId },
+        carrierCompany: {
+  select: {
+    id: true,
+    companyCode: true,
+    companyName: true,
+    companyTypes: true,
+  },
+},
         include: {
+          agentCompany: {
+            select: {
+              id: true,
+              companyCode: true,
+              companyName: true,
+              companyTypes: true,
+            },
+          },
           assignedTo: {
             select: { id: true, name: true, email: true },
           },
@@ -339,6 +414,8 @@ export async function PATCH(request, { params }) {
 }
 
 export async function DELETE(request, { params }) {
+  request.headers.get("cookie");
+
   try {
     const session = await getServerSession(authOptions);
 

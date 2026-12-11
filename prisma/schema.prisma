@@ -88,6 +88,12 @@ enum AgentInteractionType {
   OPERATION_COMPLETION
 }
 
+enum AgentInteractionPromptStatus {
+  PENDING
+  DISMISSED
+  EVALUATED
+}
+
 model User {
   id        String   @id @default(cuid())
   name      String
@@ -103,6 +109,7 @@ model User {
   serviceStatusChanges ServiceStatusHistory[] @relation("ServiceStatusChanger")
   crmActivities        CRMActivity[]          @relation("CRMActivityCreator")
   agentEvaluationsCreated AgentEvaluation[] @relation("AgentEvaluationCreator")
+  agentInteractionsCreated AgentInteraction[] @relation("AgentInteractionCreator")
 }
 
 model Company {
@@ -120,12 +127,16 @@ model Company {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  contacts      CompanyContact[]
-  operations    Operation[]
-  crmActivities CRMActivity[]
+  
+contacts           CompanyContact[]
+operations         Operation[]
+crmActivities      CRMActivity[]
+operationServices  OperationService[] @relation("AgentOperationServices")
+carrierOperationServices OperationService[] @relation("CarrierOperationServices")
 
   @@map("Customer")
   agentEvaluations AgentEvaluation[] @relation("AgentEvaluations")
+  agentInteractions AgentInteraction[] @relation("AgentInteractions")
 }
 
 model CompanyContact {
@@ -203,6 +214,7 @@ model Operation {
   @@index([createdById])
   @@index([createdAt])
   agentEvaluations AgentEvaluation[]
+  agentInteractions AgentInteraction[]
 }
 
 model OperationService {
@@ -211,7 +223,10 @@ model OperationService {
   serviceType   ServiceType
   transportMode TransportMode @default(NOT_APPLICABLE)
   status        ServiceStatus @default(PENDING)
-  assignedToId  String?
+   assignedToId   String?
+agentCompanyId String?
+carrierCompanyId String?
+  
 
   origin          String?
   destination     String?
@@ -235,7 +250,12 @@ model OperationService {
 
   operation     Operation              @relation(fields: [operationId], references: [id], onDelete: Cascade)
   assignedTo    User?                  @relation("ServiceAssignee", fields: [assignedToId], references: [id])
+  agentCompany  Company?               @relation("AgentOperationServices", fields: [agentCompanyId], references: [id])
+  carrierCompany Company?              @relation("CarrierOperationServices", fields: [carrierCompanyId], references: [id])
   statusHistory ServiceStatusHistory[]
+agentInteractions AgentInteraction[]
+    @@index([agentCompanyId])
+    @@index([carrierCompanyId])
 
   @@index([operationId])
   @@index([serviceType])
@@ -264,6 +284,7 @@ model AgentEvaluation {
   id              String   @id @default(cuid())
   agentCompanyId  String
   operationId     String?
+  interactionId String? @unique
   createdById     String
 
   source          AgentEvaluationSource @default(MANUAL)
@@ -282,9 +303,42 @@ model AgentEvaluation {
   agent     Company   @relation("AgentEvaluations", fields: [agentCompanyId], references: [id])
   operation Operation? @relation(fields: [operationId], references: [id])
   createdBy User      @relation("AgentEvaluationCreator", fields: [createdById], references: [id])
+  interaction AgentInteraction? @relation(fields: [interactionId], references: [id], onDelete: SetNull)
 
   @@index([agentCompanyId])
   @@index([operationId])
   @@index([createdById])
   @@index([interactionDate])
+}
+
+model AgentInteraction {
+  id             String   @id @default(cuid())
+  agentCompanyId String
+  operationId    String?
+  serviceId      String?
+  createdById    String
+
+  interactionType AgentInteractionType
+  interactionDate DateTime @default(now())
+  notes           String?
+
+  promptStatus AgentInteractionPromptStatus @default(PENDING)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  agent     Company          @relation("AgentInteractions", fields: [agentCompanyId], references: [id])
+  operation Operation?       @relation(fields: [operationId], references: [id], onDelete: SetNull)
+  service   OperationService? @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  createdBy User             @relation("AgentInteractionCreator", fields: [createdById], references: [id])
+
+  evaluation AgentEvaluation?
+
+  @@index([agentCompanyId])
+  @@index([operationId])
+  @@index([serviceId])
+  @@index([createdById])
+  @@index([interactionType])
+  @@index([interactionDate])
+  @@index([promptStatus])
 }

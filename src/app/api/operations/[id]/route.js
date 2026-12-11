@@ -82,10 +82,14 @@ export async function PATCH(request, { params }) {
       );
     }
 
-    const existing = await prisma.operation.findUnique({
-      where: { id },
-      select: { id: true, reference: true },
-    });
+const existing = await prisma.operation.findUnique({
+  where: { id },
+  select: {
+    id: true,
+    reference: true,
+    status: true,
+  },
+});
 
     if (!existing) {
       return NextResponse.json(
@@ -177,14 +181,81 @@ export async function PATCH(request, { params }) {
       );
     }
 
-    const updated = await prisma.operation.update({
+ const updated = await prisma.$transaction(async (tx) => {
+  let completionTransition = false;
+
+  if (data.status === "COMPLETED") {
+    // Only one concurrent request can perform this transition.
+    const transition = await tx.operation.updateMany({
+      where: {
+        id,
+        status: { not: "COMPLETED" },
+      },
+      data,
+    });
+
+    completionTransition = transition.count === 1;
+
+    // If already completed, still allow other supplied fields to update.
+    if (!completionTransition) {
+      const remainingData = { ...data };
+      delete remainingData.status;
+
+      if (Object.keys(remainingData).length > 0) {
+        await tx.operation.update({
+          where: { id },
+          data: remainingData,
+        });
+      }
+    }
+  } else {
+    await tx.operation.update({
       where: { id },
       data,
-      include: {
-        company: true,
-        services: true,
+    });
+  }
+
+  if (completionTransition) {
+    const services = await tx.operationService.findMany({
+      where: {
+        operationId: id,
+        isArchived: false,
+        agentCompanyId: { not: null },
+        agentCompany: {
+          isActive: true,
+          companyTypes: { has: "AGENT" },
+        },
+      },
+      select: {
+        id: true,
+        agentCompanyId: true,
       },
     });
+
+    if (services.length > 0) {
+      await tx.agentInteraction.createMany({
+        data: services.map((service) => ({
+          agentCompanyId: service.agentCompanyId,
+          operationId: id,
+          serviceId: service.id,
+          createdById: session.user.id,
+          interactionType: "OPERATION_COMPLETION",
+          interactionDate: new Date(),
+          notes: "Operation completed.",
+          promptStatus: "PENDING",
+        })),
+      });
+    }
+  }
+
+  return tx.operation.findUnique({
+    where: { id },
+    include: {
+      company: true,
+      services: true,
+    },
+  });
+});
 
     return NextResponse.json({
       message: "Operation updated successfully.",

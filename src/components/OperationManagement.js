@@ -41,7 +41,10 @@ const emptyService = {
   origin: "",
   destination: "",
   carrier: "",
+  carrierCompanyId: "",
   agent: "",
+  agentCompanyId: "",
+
   bookingNumber: "",
   containerNumber: "",
   etd: "",
@@ -61,6 +64,8 @@ function servicePayload(service) {
   return {
     ...service,
     assignedToId: service.assignedToId || null,
+    carrierCompanyId: service.carrierCompanyId || null,
+    agentCompanyId: service.agentCompanyId || null,
     etd: service.etd || null,
     eta: service.eta || null,
     revenue: service.revenue === "" ? null : service.revenue,
@@ -73,6 +78,12 @@ export default function OperationManagement({ operation }) {
 
   const [users, setUsers] = useState([]);
   const [loadingUsers, setLoadingUsers] = useState(true);
+
+  const [agents, setAgents] = useState([]);
+  const [loadingAgents, setLoadingAgents] = useState(true);
+  const [carriers, setCarriers] = useState([]);
+  const [loadingCarriers, setLoadingCarriers] = useState(true);
+
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -95,6 +106,8 @@ export default function OperationManagement({ operation }) {
   const [statusNote, setStatusNote] = useState("");
 
   const [archiveService, setArchiveService] = useState(null);
+  const [recordingInteractionId, setRecordingInteractionId] = useState(null);
+const [interactionNotes, setInteractionNotes] = useState("");
 
   useEffect(() => {
     async function loadUsers() {
@@ -115,6 +128,52 @@ export default function OperationManagement({ operation }) {
     }
 
     loadUsers();
+  }, []);
+
+  useEffect(() => {
+    async function loadAgents() {
+      try {
+        const response = await fetch(
+          "/api/company-directory/agents?status=active"
+        );
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || "Unable to load registered Agents.");
+        }
+
+        setAgents(Array.isArray(data.companies) ? data.companies : []);
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoadingAgents(false);
+      }
+    }
+
+    loadAgents();
+  }, []);
+
+  useEffect(() => {
+    async function loadCarriers() {
+      try {
+        const response = await fetch(
+          "/api/company-directory/carriers?status=active"
+        );
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || "Unable to load registered Carriers.");
+        }
+
+        setCarriers(Array.isArray(data.companies) ? data.companies : []);
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoadingCarriers(false);
+      }
+    }
+
+    loadCarriers();
   }, []);
 
   function clearMessages() {
@@ -173,7 +232,9 @@ export default function OperationManagement({ operation }) {
       origin: service.origin || "",
       destination: service.destination || "",
       carrier: service.carrier || "",
+      carrierCompanyId: service.carrierCompanyId || "",
       agent: service.agent || "",
+      agentCompanyId: service.agentCompanyId || "",
       bookingNumber: service.bookingNumber || "",
       containerNumber: service.containerNumber || "",
       etd: dateValue(service.etd),
@@ -269,6 +330,41 @@ export default function OperationManagement({ operation }) {
       setSaving(false);
     }
   }
+
+
+
+  async function recordQuotationResponse(service) {
+  if (!service.agentCompanyId) {
+    setError("This service has no registered Agent.");
+    return;
+  }
+
+  clearMessages();
+  setSaving(true);
+
+  try {
+    await request(
+      `/api/operations/${operation.id}/services/${service.id}/agent-interactions`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          notes: interactionNotes,
+        }),
+      }
+    );
+
+    setRecordingInteractionId(null);
+    setInteractionNotes("");
+    setMessage(
+      "Quotation response recorded. Agent evaluation is now pending."
+    );
+    router.refresh();
+  } catch (err) {
+    setError(err.message);
+  } finally {
+    setSaving(false);
+  }
+}
 
   function updateServiceField(field, value) {
     setServiceForm((current) => ({
@@ -449,6 +545,10 @@ export default function OperationManagement({ operation }) {
             form={serviceForm}
             users={users}
             loadingUsers={loadingUsers}
+            agents={agents}
+            loadingAgents={loadingAgents}
+            carriers={carriers}
+            loadingCarriers={loadingCarriers}
             onChange={updateServiceField}
             onSubmit={saveService}
             onCancel={() => setAddingService(false)}
@@ -500,6 +600,23 @@ export default function OperationManagement({ operation }) {
                     Update Status
                   </button>
 
+
+
+                  {service.agentCompanyId && (
+  <button
+    type="button"
+    className="rounded-lg border border-orange-200 px-3 py-2 text-sm font-medium text-orange-700 hover:bg-orange-50 disabled:opacity-50"
+    onClick={() => {
+      clearMessages();
+      setRecordingInteractionId(service.id);
+      setInteractionNotes("");
+    }}
+    disabled={saving}
+  >
+    Record Quotation Response
+  </button>
+)}
+
                   <button
                     type="button"
                     className="rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
@@ -513,12 +630,73 @@ export default function OperationManagement({ operation }) {
                 </div>
               </div>
 
+
+
+
+              {recordingInteractionId === service.id && (
+  <form
+    onSubmit={(event) => {
+      event.preventDefault();
+      recordQuotationResponse(service);
+    }}
+    className="mt-4 space-y-3 rounded-lg border border-orange-200 bg-orange-50 p-4"
+  >
+    <h4 className="font-semibold text-[#062F5B]">
+      Record Agent Quotation Response
+    </h4>
+
+    <p className="text-sm text-gray-600">
+      Agent: {service.agentCompany?.companyCode || ""}
+      {" — "}
+      {service.agentCompany?.companyName || "Registered Agent"}
+    </p>
+
+    <label className={labelClass}>
+      Interaction Notes (Optional)
+      <textarea
+        className={inputClass}
+        rows={3}
+        maxLength={2000}
+        value={interactionNotes}
+        onChange={(e) => setInteractionNotes(e.target.value)}
+        placeholder="Record details about the quotation response..."
+      />
+    </label>
+
+    <div className="flex flex-wrap gap-2">
+      <button
+        type="submit"
+        className={buttonClass}
+        disabled={saving}
+      >
+        {saving ? "Recording..." : "Record Response"}
+      </button>
+
+      <button
+        type="button"
+        className="rounded-lg border border-gray-300 px-4 py-2 text-sm"
+        onClick={() => {
+          setRecordingInteractionId(null);
+          setInteractionNotes("");
+        }}
+        disabled={saving}
+      >
+        Cancel
+      </button>
+    </div>
+  </form>
+)}
+
               {editingServiceId === service.id && (
                 <ServiceEditor
                   title="Edit Service"
                   form={serviceForm}
                   users={users}
                   loadingUsers={loadingUsers}
+                  agents={agents}
+                  loadingAgents={loadingAgents}
+                  carriers={carriers}
+                  loadingCarriers={loadingCarriers}
                   onChange={updateServiceField}
                   onSubmit={saveService}
                   onCancel={() => setEditingServiceId(null)}
@@ -630,6 +808,10 @@ function ServiceEditor({
   form,
   users,
   loadingUsers,
+  agents,
+  loadingAgents,
+  carriers,
+  loadingCarriers,
   onChange,
   onSubmit,
   onCancel,
@@ -709,7 +891,7 @@ function ServiceEditor({
             {[
               ["origin", "Origin"],
               ["destination", "Destination"],
-              ["carrier", "Carrier"],
+              ["carrier", "Carrier (Other)"],
               ["agent", "Agent"],
               ["bookingNumber", "Booking Number"],
             ].map(([field, label]) => (
@@ -722,6 +904,62 @@ function ServiceEditor({
                 />
               </label>
             ))}
+
+            <label className={labelClass}>
+              Registered Agent (Company Master)
+              <select
+                className={inputClass}
+                value={form.agentCompanyId}
+                onChange={(e) => onChange("agentCompanyId", e.target.value)}
+              >
+                <option value="">No registered Agent selected</option>
+                {agents.map((agent) => (
+                  <option key={agent.id} value={agent.id}>
+                    {agent.companyCode} — {agent.companyName}
+                  </option>
+                ))}
+              </select>
+
+              {loadingAgents && (
+                <span className="mt-1 block text-xs text-gray-500">
+                  Loading registered Agents...
+                </span>
+              )}
+
+              {!loadingAgents && agents.length === 0 && (
+                <span className="mt-1 block text-xs text-gray-500">
+                  No active registered Agents found.
+                </span>
+              )}
+            </label>
+
+            <label className={labelClass}>
+              Registered Carrier (Company Master)
+              <select
+                className={inputClass}
+                value={form.carrierCompanyId}
+                onChange={(e) => onChange("carrierCompanyId", e.target.value)}
+              >
+                <option value="">No registered Carrier selected</option>
+                {carriers.map((carrier) => (
+                  <option key={carrier.id} value={carrier.id}>
+                    {carrier.companyCode} — {carrier.companyName}
+                  </option>
+                ))}
+              </select>
+
+              {loadingCarriers && (
+                <span className="mt-1 block text-xs text-gray-500">
+                  Loading registered Carriers...
+                </span>
+              )}
+
+              {!loadingCarriers && carriers.length === 0 && (
+                <span className="mt-1 block text-xs text-gray-500">
+                  No active registered Carriers found.
+                </span>
+              )}
+            </label>
 
             {["FCL"].includes(form.serviceType) && (
               <label className={labelClass}>

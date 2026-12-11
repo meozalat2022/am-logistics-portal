@@ -4,25 +4,26 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import OperationManagement from "@/components/OperationManagement";
+import AgentInteractionPanel from "@/components/AgentInteractionPanel";
 export const instant = false;
 
 export default async function OperationDetailsPage({ params }) {
   const session = await getServerSession(authOptions);
 
- if (!session?.user) {
-  redirect("/login");
-}
+  if (!session?.user) {
+    redirect("/login");
+  }
 
-const allowedRoles = [
-  "SUPER_ADMIN",
-  "OPERATIONS_SPECIALIST",
-];
+  const allowedRoles = [
+    "SUPER_ADMIN",
+    "OPERATIONS_SPECIALIST",
+  ];
 
-if (!allowedRoles.includes(session.user.role)) {
-  redirect("/dashboard");
-}
+  if (!allowedRoles.includes(session.user.role)) {
+    redirect("/dashboard");
+  }
 
-const { id } = await params;
+  const { id } = await params;
 
   const rawOperation = await prisma.operation.findUnique({
     where: { id },
@@ -35,105 +36,124 @@ const { id } = await params;
           email: true,
         },
       },
-     services: {
+  
+services: {
   where: {
     isArchived: false,
   },
   include: {
     assignedTo: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
-            },
-          },
-          statusHistory: {
-  include: {
-    changedBy: {
       select: {
         id: true,
         name: true,
+        email: true,
+      },
+    },
+    agentCompany: {
+      select: {
+        id: true,
+        companyCode: true,
+        companyName: true,
+        companyTypes: true,
+      },
+    },
+    carrierCompany: {
+  select: {
+    id: true,
+    companyCode: true,
+    companyName: true,
+    companyTypes: true,
+  },
+},
+    statusHistory: {
+      include: {
+        changedBy: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+      },
+      orderBy: {
+        changedAt: "desc",
       },
     },
   },
   orderBy: {
-    changedAt: "desc",
+    createdAt: "asc",
   },
 },
-        },
-        orderBy: {
-          createdAt: "asc",
-        },
-      },
+
     },
   });
-const operation = rawOperation
-  ? {
+  const operation = rawOperation
+    ? {
       ...rawOperation,
       customer: rawOperation.company,
       customerId: rawOperation.companyId,
     }
-  : null;
+    : null;
   if (!operation) {
     notFound();
   }
 
 
-const financialSummary = Object.values(
-  operation.services.reduce((summary, service) => {
-    const currency = service.currency || "USD";
+  const financialSummary = Object.values(
+    operation.services.reduce((summary, service) => {
+      const currency = service.currency || "USD";
 
-    if (!summary[currency]) {
-      summary[currency] = {
-        currency,
-        revenue: 0,
-        cost: 0,
-        grossProfit: 0,
-        revenueCount: 0,
-        costCount: 0,
-        completeProfitCount: 0,
-        incompleteProfitCount: 0,
-      };
-    }
+      if (!summary[currency]) {
+        summary[currency] = {
+          currency,
+          revenue: 0,
+          cost: 0,
+          grossProfit: 0,
+          revenueCount: 0,
+          costCount: 0,
+          completeProfitCount: 0,
+          incompleteProfitCount: 0,
+        };
+      }
 
-    const item = summary[currency];
+      const item = summary[currency];
 
-    if (service.revenue !== null) {
-      item.revenue += Number(service.revenue);
-      item.revenueCount++;
-    }
+      if (service.revenue !== null) {
+        item.revenue += Number(service.revenue);
+        item.revenueCount++;
+      }
 
-    if (service.cost !== null) {
-      item.cost += Number(service.cost);
-      item.costCount++;
-    }
+      if (service.cost !== null) {
+        item.cost += Number(service.cost);
+        item.costCount++;
+      }
 
-    if (service.revenue !== null && service.cost !== null) {
-      item.grossProfit +=
-        Number(service.revenue) - Number(service.cost);
+      if (service.revenue !== null && service.cost !== null) {
+        item.grossProfit +=
+          Number(service.revenue) - Number(service.cost);
 
-      item.completeProfitCount++;
-    } else {
-      item.incompleteProfitCount++;
-    }
+        item.completeProfitCount++;
+      } else {
+        item.incompleteProfitCount++;
+      }
 
-    return summary;
-  }, {})
-);
+      return summary;
+    }, {})
+  );
 
 
   return (
     <main className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-        <OperationManagement
-  operation={{
-    ...operation,
-    services: operation.services.map((service) => ({
-      ...service,
-      revenue: service.revenue === null ? null : Number(service.revenue),
-      cost: service.cost === null ? null : Number(service.cost),
-    })),
-  }}
-/>
+      <OperationManagement
+        operation={{
+          ...operation,
+          services: operation.services.map((service) => ({
+            ...service,
+            revenue: service.revenue === null ? null : Number(service.revenue),
+            cost: service.cost === null ? null : Number(service.cost),
+          })),
+        }}
+      />
+            <AgentInteractionPanel operationId={operation.id} />
       <div>
         <a
           href="/operations"
@@ -196,298 +216,320 @@ const financialSummary = Object.values(
 
 
 
-<div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-  <div className="flex flex-wrap items-center justify-between gap-3">
-    <div>
-      <h2 className="text-lg font-semibold text-[#062F5B]">
-        Financial Summary
-      </h2>
-      <p className="mt-1 text-sm text-gray-500">
-        Consolidated financial performance by currency
-      </p>
-    </div>
-
-    <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
-      {financialSummary.length} {financialSummary.length === 1 ? "Currency" : "Currencies"}
-    </span>
-  </div>
-
-  {financialSummary.length === 0 ? (
-    <p className="mt-5 text-sm text-gray-500">
-      No financial information has been recorded yet.
-    </p>
-  ) : (
-    <div className="mt-5 space-y-4">
-      {financialSummary.map((item) => (
-        <div
-          key={item.currency}
-          className="rounded-lg border border-gray-100 bg-gray-50 p-5"
-        >
-          <h3 className="font-semibold text-[#062F5B]">
-            {item.currency}
-          </h3>
-
-          <div className="mt-4 grid gap-5 sm:grid-cols-3">
-            <div>
-              <p className="text-xs uppercase text-gray-500">
-                Total Revenue
-              </p>
-              <p className="mt-1 text-lg font-bold text-gray-900">
-                {item.currency}{" "}
-                {item.revenue.toLocaleString("en-US", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}
-              </p>
-              {item.revenueCount < operation.services.filter(
-                (service) => service.currency === item.currency
-              ).length && (
-                <p className="mt-1 text-xs text-amber-700">
-                  Some service revenues are not recorded.
-                </p>
-              )}
-            </div>
-
-            <div>
-              <p className="text-xs uppercase text-gray-500">
-                Total Cost
-              </p>
-              <p className="mt-1 text-lg font-bold text-gray-900">
-                {item.currency}{" "}
-                {item.cost.toLocaleString("en-US", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}
-              </p>
-              {item.costCount < operation.services.filter(
-                (service) => service.currency === item.currency
-              ).length && (
-                <p className="mt-1 text-xs text-amber-700">
-                  Some service costs are not recorded.
-                </p>
-              )}
-            </div>
-
-            <div>
-              <p className="text-xs uppercase text-gray-500">
-                Gross Profit
-              </p>
-              <p className="mt-1 text-lg font-bold text-green-700">
-                {item.currency}{" "}
-                {item.grossProfit.toLocaleString("en-US", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}
-              </p>
-              {item.incompleteProfitCount > 0 && (
-                <p className="mt-1 text-xs text-amber-700">
-                  Excludes {item.incompleteProfitCount} incomplete{" "}
-                  {item.incompleteProfitCount === 1 ? "service" : "services"}.
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
-      ))}
-    </div>
-  )}
-</div>
-
-
-<div className="space-y-5">
-  {operation.services.map((service, index) => (
-    <div
-      key={service.id}
-      className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-4">
-        <div>
-          <p className="text-xs font-medium uppercase text-gray-500">
-            Service {index + 1}
-          </p>
-          <h3 className="mt-1 text-lg font-bold text-[#062F5B]">
-            {service.serviceType.replaceAll("_", " ")}
-          </h3>
-        </div>
-
-        <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
-          {service.status.replaceAll("_", " ")}
-        </span>
-      </div>
-
-      <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        <div>
-          <p className="text-xs uppercase text-gray-500">Transport Mode</p>
-          <p className="mt-1 font-medium text-gray-900">
-            {service.transportMode.replaceAll("_", " ")}
-          </p>
-        </div>
-
-        <div>
-          <p className="text-xs uppercase text-gray-500">Assigned Employee</p>
-          <p className="mt-1 font-medium text-gray-900">
-            {service.assignedTo?.name || "Unassigned"}
-          </p>
-        </div>
-
-        <div>
-          <p className="text-xs uppercase text-gray-500">Carrier</p>
-          <p className="mt-1 font-medium text-gray-900">
-            {service.carrier || "—"}
-          </p>
-        </div>
-
-        <div>
-          <p className="text-xs uppercase text-gray-500">Origin</p>
-          <p className="mt-1 font-medium text-gray-900">
-            {service.origin || "—"}
-          </p>
-        </div>
-
-        <div>
-          <p className="text-xs uppercase text-gray-500">Destination</p>
-          <p className="mt-1 font-medium text-gray-900">
-            {service.destination || "—"}
-          </p>
-        </div>
-
-        <div>
-          <p className="text-xs uppercase text-gray-500">Agent</p>
-          <p className="mt-1 font-medium text-gray-900">
-            {service.agent || "—"}
-          </p>
-        </div>
-
-        <div>
-          <p className="text-xs uppercase text-gray-500">Booking Number</p>
-          <p className="mt-1 font-medium text-gray-900">
-            {service.bookingNumber || "—"}
-          </p>
-        </div>
-
-        {service.containerNumber && (
+      <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-xs uppercase text-gray-500">Container Number</p>
-            <p className="mt-1 font-medium text-gray-900">
-              {service.containerNumber}
-            </p>
-          </div>
-        )}
-
-        <div>
-          <p className="text-xs uppercase text-gray-500">ETD</p>
-          <p className="mt-1 font-medium text-gray-900">
-            {service.etd
-              ? new Date(service.etd).toLocaleDateString("en-GB")
-              : "—"}
-          </p>
-        </div>
-
-        <div>
-          <p className="text-xs uppercase text-gray-500">ETA</p>
-          <p className="mt-1 font-medium text-gray-900">
-            {service.eta
-              ? new Date(service.eta).toLocaleDateString("en-GB")
-              : "—"}
-          </p>
-        </div>
-      </div>
-
-      <div className="mt-6 rounded-lg bg-gray-50 p-4">
-        <h4 className="text-sm font-semibold text-[#062F5B]">
-          Financial Details
-        </h4>
-
-        <div className="mt-4 grid gap-4 sm:grid-cols-3">
-          <div>
-            <p className="text-xs uppercase text-gray-500">Revenue</p>
-            <p className="mt-1 font-semibold text-gray-900">
-              {service.revenue != null
-                ? `${service.currency} ${Number(service.revenue).toLocaleString("en-US", { minimumFractionDigits: 2 })}`
-                : "—"}
+            <h2 className="text-lg font-semibold text-[#062F5B]">
+              Financial Summary
+            </h2>
+            <p className="mt-1 text-sm text-gray-500">
+              Consolidated financial performance by currency
             </p>
           </div>
 
-          <div>
-            <p className="text-xs uppercase text-gray-500">Cost</p>
-            <p className="mt-1 font-semibold text-gray-900">
-              {service.cost != null
-                ? `${service.currency} ${Number(service.cost).toLocaleString("en-US", { minimumFractionDigits: 2 })}`
-                : "—"}
-            </p>
-          </div>
-
-          <div>
-            <p className="text-xs uppercase text-gray-500">Gross Profit</p>
-            <p className="mt-1 font-semibold text-gray-900">
-              {service.revenue != null && service.cost != null
-                ? `${service.currency} ${(Number(service.revenue) - Number(service.cost)).toLocaleString("en-US", { minimumFractionDigits: 2 })}`
-                : "—"}
-            </p>
-          </div>
+          <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
+            {financialSummary.length} {financialSummary.length === 1 ? "Currency" : "Currencies"}
+          </span>
         </div>
-      </div>
 
-      {service.notes && (
-        <div className="mt-5">
-          <p className="text-xs uppercase text-gray-500">Service Notes</p>
-          <p className="mt-1 text-sm text-gray-700">{service.notes}</p>
-        </div>
-      )}
-    </div>
-  ))}
-</div>
-
-
-<div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-  <h2 className="text-lg font-semibold text-[#062F5B]">
-    Service Status History
-  </h2>
-
-  <p className="mt-1 text-sm text-gray-500">
-    Operational status updates and activity records
-  </p>
-
-  <div className="mt-5 space-y-6">
-    {operation.services.map((service, index) => (
-      <div key={service.id}>
-        <h3 className="mb-3 font-semibold text-[#062F5B]">
-          Service {index + 1}: {service.serviceType.replaceAll("_", " ")}
-        </h3>
-
-        {service.statusHistory.length === 0 ? (
-          <p className="text-sm text-gray-500">
-            No status history recorded.
+        {financialSummary.length === 0 ? (
+          <p className="mt-5 text-sm text-gray-500">
+            No financial information has been recorded yet.
           </p>
         ) : (
-          <div className="space-y-4 border-l-2 border-gray-200 pl-5">
-            {service.statusHistory.map((history) => (
-              <div key={history.id} className="relative">
-                <div className="absolute -left-[26px] top-1.5 h-3 w-3 rounded-full bg-[#F97808]" />
+          <div className="mt-5 space-y-4">
+            {financialSummary.map((item) => (
+              <div
+                key={item.currency}
+                className="rounded-lg border border-gray-100 bg-gray-50 p-5"
+              >
+                <h3 className="font-semibold text-[#062F5B]">
+                  {item.currency}
+                </h3>
 
-                <p className="font-semibold text-gray-900">
-                  {history.status.replaceAll("_", " ")}
-                </p>
+                <div className="mt-4 grid gap-5 sm:grid-cols-3">
+                  <div>
+                    <p className="text-xs uppercase text-gray-500">
+                      Total Revenue
+                    </p>
+                    <p className="mt-1 text-lg font-bold text-gray-900">
+                      {item.currency}{" "}
+                      {item.revenue.toLocaleString("en-US", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                    </p>
+                    {item.revenueCount < operation.services.filter(
+                      (service) => service.currency === item.currency
+                    ).length && (
+                        <p className="mt-1 text-xs text-amber-700">
+                          Some service revenues are not recorded.
+                        </p>
+                      )}
+                  </div>
 
-                <p className="mt-1 text-xs text-gray-500">
-                  {new Date(history.changedAt).toLocaleString("en-GB")}
-                  {" · "}
-                  {history.changedBy?.name || "Unknown employee"}
-                </p>
+                  <div>
+                    <p className="text-xs uppercase text-gray-500">
+                      Total Cost
+                    </p>
+                    <p className="mt-1 text-lg font-bold text-gray-900">
+                      {item.currency}{" "}
+                      {item.cost.toLocaleString("en-US", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                    </p>
+                    {item.costCount < operation.services.filter(
+                      (service) => service.currency === item.currency
+                    ).length && (
+                        <p className="mt-1 text-xs text-amber-700">
+                          Some service costs are not recorded.
+                        </p>
+                      )}
+                  </div>
 
-                {history.note && (
-                  <p className="mt-2 text-sm text-gray-700">
-                    {history.note}
-                  </p>
-                )}
+                  <div>
+                    <p className="text-xs uppercase text-gray-500">
+                      Gross Profit
+                    </p>
+                    <p className="mt-1 text-lg font-bold text-green-700">
+                      {item.currency}{" "}
+                      {item.grossProfit.toLocaleString("en-US", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                    </p>
+                    {item.incompleteProfitCount > 0 && (
+                      <p className="mt-1 text-xs text-amber-700">
+                        Excludes {item.incompleteProfitCount} incomplete{" "}
+                        {item.incompleteProfitCount === 1 ? "service" : "services"}.
+                      </p>
+                    )}
+                  </div>
+                </div>
               </div>
             ))}
           </div>
         )}
       </div>
-    ))}
-  </div>
+
+
+      <div className="space-y-5">
+        {operation.services.map((service, index) => (
+          <div
+            key={service.id}
+            className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-4">
+              <div>
+                <p className="text-xs font-medium uppercase text-gray-500">
+                  Service {index + 1}
+                </p>
+                <h3 className="mt-1 text-lg font-bold text-[#062F5B]">
+                  {service.serviceType.replaceAll("_", " ")}
+                </h3>
+              </div>
+
+              <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
+                {service.status.replaceAll("_", " ")}
+              </span>
+            </div>
+
+            <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              <div>
+                <p className="text-xs uppercase text-gray-500">Transport Mode</p>
+                <p className="mt-1 font-medium text-gray-900">
+                  {service.transportMode.replaceAll("_", " ")}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-xs uppercase text-gray-500">Assigned Employee</p>
+                <p className="mt-1 font-medium text-gray-900">
+                  {service.assignedTo?.name || "Unassigned"}
+                </p>
+              </div>
+
+            <div>
+  <p className="text-xs uppercase text-gray-500">
+    Registered Carrier
+  </p>
+  <p className="mt-1 font-medium text-gray-900">
+    {service.carrierCompany
+      ? `${service.carrierCompany.companyCode} — ${service.carrierCompany.companyName}`
+      : "—"}
+  </p>
 </div>
+
+<div>
+  <p className="text-xs uppercase text-gray-500">
+    Carrier (Other)
+  </p>
+  <p className="mt-1 font-medium text-gray-900">
+    {service.carrier || "—"}
+  </p>
+</div>
+
+              <div>
+                <p className="text-xs uppercase text-gray-500">Origin</p>
+                <p className="mt-1 font-medium text-gray-900">
+                  {service.origin || "—"}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-xs uppercase text-gray-500">Destination</p>
+                <p className="mt-1 font-medium text-gray-900">
+                  {service.destination || "—"}
+                </p>
+              </div>
+
+              <div>
+  <p className="text-xs uppercase text-gray-500">Registered Agent</p>
+  <p className="mt-1 font-medium text-gray-900">
+    {service.agentCompany
+      ? `${service.agentCompany.companyCode} — ${service.agentCompany.companyName}`
+      : "—"}
+  </p>
+</div>
+
+<div>
+  <p className="text-xs uppercase text-gray-500">Agent (Other)</p>
+  <p className="mt-1 font-medium text-gray-900">
+    {service.agent || "—"}
+  </p>
+</div>
+
+              <div>
+                <p className="text-xs uppercase text-gray-500">Booking Number</p>
+                <p className="mt-1 font-medium text-gray-900">
+                  {service.bookingNumber || "—"}
+                </p>
+              </div>
+
+              {service.containerNumber && (
+                <div>
+                  <p className="text-xs uppercase text-gray-500">Container Number</p>
+                  <p className="mt-1 font-medium text-gray-900">
+                    {service.containerNumber}
+                  </p>
+                </div>
+              )}
+
+              <div>
+                <p className="text-xs uppercase text-gray-500">ETD</p>
+                <p className="mt-1 font-medium text-gray-900">
+                  {service.etd
+                    ? new Date(service.etd).toLocaleDateString("en-GB")
+                    : "—"}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-xs uppercase text-gray-500">ETA</p>
+                <p className="mt-1 font-medium text-gray-900">
+                  {service.eta
+                    ? new Date(service.eta).toLocaleDateString("en-GB")
+                    : "—"}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-6 rounded-lg bg-gray-50 p-4">
+              <h4 className="text-sm font-semibold text-[#062F5B]">
+                Financial Details
+              </h4>
+
+              <div className="mt-4 grid gap-4 sm:grid-cols-3">
+                <div>
+                  <p className="text-xs uppercase text-gray-500">Revenue</p>
+                  <p className="mt-1 font-semibold text-gray-900">
+                    {service.revenue != null
+                      ? `${service.currency} ${Number(service.revenue).toLocaleString("en-US", { minimumFractionDigits: 2 })}`
+                      : "—"}
+                  </p>
+                </div>
+
+                <div>
+                  <p className="text-xs uppercase text-gray-500">Cost</p>
+                  <p className="mt-1 font-semibold text-gray-900">
+                    {service.cost != null
+                      ? `${service.currency} ${Number(service.cost).toLocaleString("en-US", { minimumFractionDigits: 2 })}`
+                      : "—"}
+                  </p>
+                </div>
+
+                <div>
+                  <p className="text-xs uppercase text-gray-500">Gross Profit</p>
+                  <p className="mt-1 font-semibold text-gray-900">
+                    {service.revenue != null && service.cost != null
+                      ? `${service.currency} ${(Number(service.revenue) - Number(service.cost)).toLocaleString("en-US", { minimumFractionDigits: 2 })}`
+                      : "—"}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {service.notes && (
+              <div className="mt-5">
+                <p className="text-xs uppercase text-gray-500">Service Notes</p>
+                <p className="mt-1 text-sm text-gray-700">{service.notes}</p>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+
+
+      <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+        <h2 className="text-lg font-semibold text-[#062F5B]">
+          Service Status History
+        </h2>
+
+        <p className="mt-1 text-sm text-gray-500">
+          Operational status updates and activity records
+        </p>
+
+        <div className="mt-5 space-y-6">
+          {operation.services.map((service, index) => (
+            <div key={service.id}>
+              <h3 className="mb-3 font-semibold text-[#062F5B]">
+                Service {index + 1}: {service.serviceType.replaceAll("_", " ")}
+              </h3>
+
+              {service.statusHistory.length === 0 ? (
+                <p className="text-sm text-gray-500">
+                  No status history recorded.
+                </p>
+              ) : (
+                <div className="space-y-4 border-l-2 border-gray-200 pl-5">
+                  {service.statusHistory.map((history) => (
+                    <div key={history.id} className="relative">
+                      <div className="absolute -left-[26px] top-1.5 h-3 w-3 rounded-full bg-[#F97808]" />
+
+                      <p className="font-semibold text-gray-900">
+                        {history.status.replaceAll("_", " ")}
+                      </p>
+
+                      <p className="mt-1 text-xs text-gray-500">
+                        {new Date(history.changedAt).toLocaleString("en-GB")}
+                        {" · "}
+                        {history.changedBy?.name || "Unknown employee"}
+                      </p>
+
+                      {history.note && (
+                        <p className="mt-2 text-sm text-gray-700">
+                          {history.note}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
 
 
 

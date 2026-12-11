@@ -400,6 +400,12 @@ export async function POST(request) {
           100
         );
 
+        const agentCompanyId = optionalText(
+  service.agentCompanyId,
+  `Service ${serviceNumber} registered Agent`,
+  100
+);
+
         const etd = validDate(service.etd, `Service ${serviceNumber} ETD`);
         const eta = validDate(service.eta, `Service ${serviceNumber} ETA`);
 
@@ -425,6 +431,7 @@ export async function POST(request) {
           transportMode: serviceTransportModes[service.serviceType],
           status: "PENDING",
           assignedToId,
+          agentCompanyId,
 
           origin: optionalText(
             service.origin,
@@ -522,6 +529,35 @@ export async function POST(request) {
         );
       }
     }
+
+    const agentCompanyIds = [
+  ...new Set(
+    serviceData
+      .map((service) => service.agentCompanyId)
+      .filter(Boolean)
+  ),
+];
+
+if (agentCompanyIds.length > 0) {
+  const validAgents = await prisma.company.findMany({
+    where: {
+      id: { in: agentCompanyIds },
+      isActive: true,
+      companyTypes: { has: "AGENT" },
+    },
+    select: { id: true },
+  });
+
+  if (validAgents.length !== agentCompanyIds.length) {
+    return NextResponse.json(
+      {
+        error:
+          "One or more registered Agents are invalid, inactive, or not classified as Agents.",
+      },
+      { status: 400 }
+    );
+  }
+}
 
     const operation = await prisma.operation.create({
       data: {

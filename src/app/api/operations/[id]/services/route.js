@@ -84,6 +84,7 @@ function validAmount(value, field) {
 }
 
 export async function POST(request, { params }) {
+  request.headers.get("cookie");
   try {
     const session = await getServerSession(authOptions);
 
@@ -166,6 +167,60 @@ export async function POST(request, { params }) {
         }
       }
 
+      const agentCompanyId = optionalText(
+        body.agentCompanyId,
+        "Registered Agent",
+        100
+      );
+
+      if (agentCompanyId) {
+        const agentCompany = await prisma.company.findFirst({
+          where: {
+            id: agentCompanyId,
+            isActive: true,
+            companyTypes: {
+              has: "AGENT",
+            },
+          },
+          select: {
+            id: true,
+          },
+        });
+
+        if (!agentCompany) {
+          throw new Error(
+            "Selected Agent is invalid, inactive, or not classified as an Agent."
+          );
+        }
+      }
+
+      const carrierCompanyId = optionalText(
+        body.carrierCompanyId,
+        "Registered Carrier",
+        100
+      );
+
+      if (carrierCompanyId) {
+        const carrierCompany = await prisma.company.findFirst({
+          where: {
+            id: carrierCompanyId,
+            isActive: true,
+            companyTypes: {
+              has: "CARRIER",
+            },
+          },
+          select: {
+            id: true,
+          },
+        });
+
+        if (!carrierCompany) {
+          throw new Error(
+            "Selected Carrier is invalid, inactive, or not classified as a Carrier."
+          );
+        }
+      }
+
       const etd = validDate(body.etd, "ETD");
       const eta = validDate(body.eta, "ETA");
 
@@ -190,7 +245,9 @@ export async function POST(request, { params }) {
         origin: optionalText(body.origin, "Origin", 255),
         destination: optionalText(body.destination, "Destination", 255),
         carrier: optionalText(body.carrier, "Carrier", 255),
+        carrierCompanyId,
         agent: optionalText(body.agent, "Agent", 255),
+        agentCompanyId,
         bookingNumber: optionalText(body.bookingNumber, "Booking number", 100),
         containerNumber: optionalText(
           body.containerNumber,
@@ -222,6 +279,22 @@ export async function POST(request, { params }) {
         return tx.operationService.findUnique({
           where: { id: created.id },
           include: {
+            carrierCompany: {
+              select: {
+                id: true,
+                companyCode: true,
+                companyName: true,
+                companyTypes: true,
+              },
+            },
+            agentCompany: {
+              select: {
+                id: true,
+                companyCode: true,
+                companyName: true,
+                companyTypes: true,
+              },
+            },
             assignedTo: {
               select: { id: true, name: true, email: true },
             },
