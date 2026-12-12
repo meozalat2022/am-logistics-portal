@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";import {
+import { useRouter } from "next/navigation"; import {
   ArrowLeft,
   Plus,
   Save,
@@ -19,6 +19,8 @@ function createEmptyService() {
     transportMode: "NOT_APPLICABLE",
     status: "PENDING",
     assignedToId: "",
+    agentCompanyId: "",
+    carrierCompanyId: "",
     origin: "",
     destination: "",
     carrier: "",
@@ -27,6 +29,11 @@ function createEmptyService() {
     containerNumber: "",
     etd: "",
     eta: "",
+    grossWeightKg: "",
+volumeCbm: "",
+volumetricFactor: "",
+volumetricWeightKg: "",
+chargeableWeightKg: "",
     revenue: "",
     cost: "",
     currency: "USD",
@@ -35,7 +42,7 @@ function createEmptyService() {
 }
 
 export default function NewOperationClient() {
-    const router = useRouter();
+  const router = useRouter();
   const [customer, setCustomer] = useState(null);
   const [reference, setReference] = useState("");
   const [title, setTitle] = useState("");
@@ -46,29 +53,45 @@ export default function NewOperationClient() {
     createEmptyService(),
   ]);
 
+
   const [users, setUsers] = useState([]);
+  const [agents, setAgents] = useState([]);
+  const [carriers, setCarriers] = useState([]);
 
   const [isSaving, setIsSaving] = useState(false);
-const [formError, setFormError] = useState("");
+  const [formError, setFormError] = useState("");
 
   useEffect(() => {
-  async function fetchUsers() {
-    try {
-      const response = await fetch("/api/users");
+    async function fetchFormData() {
+      try {
+        const [usersResponse, agentsResponse, carriersResponse] =
+          await Promise.all([
+            fetch("/api/users"),
+            fetch("/api/company-directory/agents?status=active"),
+            fetch("/api/company-directory/carriers?status=active"),
+          ]);
 
-      if (!response.ok) {
-        throw new Error("Failed to load employees.");
+        if (!usersResponse.ok || !agentsResponse.ok || !carriersResponse.ok) {
+          throw new Error("Failed to load operation form data.");
+        }
+
+        const [usersData, agentsData, carriersData] = await Promise.all([
+          usersResponse.json(),
+          agentsResponse.json(),
+          carriersResponse.json(),
+        ]);
+
+        setUsers(usersData.users || []);
+        setAgents(agentsData.companies || []);
+        setCarriers(carriersData.companies || []);
+      } catch (error) {
+        console.error("Error loading operation form data:", error);
+        setFormError(error.message || "Unable to load form data.");
       }
-
-      const data = await response.json();
-      setUsers(data.users || []);
-    } catch (error) {
-      console.error("Error loading employees:", error);
     }
-  }
 
-  fetchUsers();
-}, []);
+    fetchFormData();
+  }, []);
 
   function addService() {
     setServices((current) => [
@@ -92,82 +115,91 @@ const [formError, setFormError] = useState("");
   }
 
 
-async function handleSubmit() {
-  setFormError("");
+  async function handleSubmit() {
+    setFormError("");
 
-  if (!reference.trim()) {
-    setFormError("Please enter an operation reference.");
-    return;
-  }
-
-  if (!customer?.id) {
-    setFormError("Please select a customer.");
-    return;
-  }
-
-  if (services.length === 0 || services.some((service) => !service.serviceType)) {
-    setFormError("Please select a service type for every service.");
-    return;
-  }
-
-  for (let i = 0; i < services.length; i++) {
-    const service = services[i];
-
-    if (service.etd && service.eta && new Date(service.eta) < new Date(service.etd)) {
-      setFormError(`Service ${i + 1}: ETA cannot be earlier than ETD.`);
+    if (!reference.trim()) {
+      setFormError("Please enter an operation reference.");
       return;
     }
-  }
 
-  setIsSaving(true);
-
-  try {
-    const payload = {
-      reference: reference.trim(),
-      customerId: customer.id,
-      title: title.trim(),
-      description: description.trim(),
-      notes: notes.trim(),
-      services: services.map((service) => ({
-        serviceType: service.serviceType,
-        assignedToId: service.assignedToId || null,
-        origin: service.origin,
-        destination: service.destination,
-        carrier: service.carrier,
-        agent: service.agent,
-        bookingNumber: service.bookingNumber,
-        containerNumber: service.containerNumber,
-        etd: service.etd || null,
-        eta: service.eta || null,
-        revenue: service.revenue || null,
-        cost: service.cost || null,
-        currency: service.currency,
-        notes: service.notes,
-      })),
-    };
-
-    const response = await fetch("/api/operations", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(payload),
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.error || "Failed to create operation.");
+    if (!customer?.id) {
+      setFormError("Please select a customer.");
+      return;
     }
 
-    router.push("/operations");
-    router.refresh();
-  } catch (error) {
-    setFormError(error.message || "An unexpected error occurred.");
-  } finally {
-    setIsSaving(false);
+    if (services.length === 0 || services.some((service) => !service.serviceType)) {
+      setFormError("Please select a service type for every service.");
+      return;
+    }
+
+    for (let i = 0; i < services.length; i++) {
+      const service = services[i];
+
+      if (service.etd && service.eta && new Date(service.eta) < new Date(service.etd)) {
+        setFormError(`Service ${i + 1}: ETA cannot be earlier than ETD.`);
+        return;
+      }
+    }
+
+    setIsSaving(true);
+
+    try {
+      const payload = {
+        reference: reference.trim(),
+        customerId: customer.id,
+        title: title.trim(),
+        description: description.trim(),
+        notes: notes.trim(),
+        services: services.map((service) => ({
+          serviceType: service.serviceType,
+          assignedToId: service.assignedToId || null,
+          agentCompanyId: service.agentCompanyId || null,
+          carrierCompanyId: service.carrierCompanyId || null,
+          origin: service.origin,
+          destination: service.destination,
+          carrier: service.carrier,
+          agent: service.agent,
+          bookingNumber: service.bookingNumber,
+          containerNumber: service.containerNumber,
+          etd: service.etd || null,
+          eta: service.eta || null,
+
+
+          grossWeightKg: service.grossWeightKg || null,
+volumeCbm: service.volumeCbm || null,
+volumetricFactor: service.volumetricFactor || null,
+volumetricWeightKg: service.volumetricWeightKg || null,
+chargeableWeightKg: service.chargeableWeightKg || null,
+          revenue: service.revenue || null,
+          cost: service.cost || null,
+          currency: service.currency,
+          notes: service.notes,
+        })),
+      };
+
+      const response = await fetch("/api/operations", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to create operation.");
+      }
+
+      router.push("/operations");
+      router.refresh();
+    } catch (error) {
+      setFormError(error.message || "An unexpected error occurred.");
+    } finally {
+      setIsSaving(false);
+    }
   }
-}
 
 
   return (
@@ -228,7 +260,7 @@ async function handleSubmit() {
               type="text"
               value={title}
               onChange={(event) => setTitle(event.target.value)}
-placeholder="e.g. Import operation for ABC Trading"
+              placeholder="e.g. Import operation for ABC Trading"
               maxLength={200}
               className="w-full rounded-lg border border-gray-300 px-3 py-3 text-sm outline-none focus:border-[#062F5B]"
             />
@@ -295,6 +327,8 @@ placeholder="e.g. Import operation for ABC Trading"
             service={service}
             index={index}
             users={users}
+            agents={agents}
+            carriers={carriers}
             onChange={(updatedService) =>
               updateService(index, updatedService)
             }
@@ -304,13 +338,13 @@ placeholder="e.g. Import operation for ABC Trading"
       </section>
 
       {formError && (
-  <div
-    role="alert"
-    className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-  >
-    {formError}
-  </div>
-)}
+        <div
+          role="alert"
+          className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          {formError}
+        </div>
+      )}
 
       <div className="flex justify-end gap-3">
         <Link
@@ -320,16 +354,16 @@ placeholder="e.g. Import operation for ABC Trading"
           Cancel
         </Link>
 
-        
-<button
-  type="button"
-  onClick={handleSubmit}
-  disabled={isSaving}
-  className="inline-flex items-center gap-2 rounded-lg bg-[#F97808] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#e66d05] disabled:cursor-not-allowed disabled:opacity-60"
->
-  <Save size={17} />
-  {isSaving ? "Saving..." : "Save Operation"}
-</button>
+
+        <button
+          type="button"
+          onClick={handleSubmit}
+          disabled={isSaving}
+          className="inline-flex items-center gap-2 rounded-lg bg-[#F97808] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#e66d05] disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <Save size={17} />
+          {isSaving ? "Saving..." : "Save Operation"}
+        </button>
 
       </div>
     </div>

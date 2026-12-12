@@ -83,6 +83,33 @@ function validAmount(value, field) {
   return amount.toFixed(2);
 }
 
+function validMeasurement(value, fieldName, decimalPlaces = 3) {
+  if (value === undefined || value === null || value === "") {
+    return null;
+  }
+
+  const measurementString = String(value).trim();
+
+  const pattern = new RegExp(
+    `^\\d+(\\.\\d{1,${decimalPlaces}})?$`
+  );
+
+  if (!pattern.test(measurementString)) {
+    throw new Error(
+      `${fieldName} must be a non-negative number with up to ${decimalPlaces} decimal places.`
+    );
+  }
+
+  const measurement = Number(measurementString);
+
+  if (!Number.isFinite(measurement)) {
+    throw new Error(`${fieldName} must be a valid number.`);
+  }
+
+  return measurement;
+}
+
+
 export async function POST(request, { params }) {
   request.headers.get("cookie");
   try {
@@ -221,6 +248,53 @@ export async function POST(request, { params }) {
         }
       }
 
+      const supportsCargoMeasurements = [
+        "FCL",
+        "LCL",
+        "AIR_FREIGHT",
+      ].includes(body.serviceType);
+
+      const grossWeightKg = supportsCargoMeasurements
+        ? validMeasurement(body.grossWeightKg, "Gross weight", 3)
+        : null;
+
+      const volumeCbm = supportsCargoMeasurements
+        ? validMeasurement(body.volumeCbm, "Volume", 4)
+        : null;
+
+      let volumetricFactor = null;
+      let volumetricWeightKg = null;
+      let chargeableWeightKg = null;
+
+      if (body.serviceType === "AIR_FREIGHT") {
+        volumetricFactor = validMeasurement(
+          body.volumetricFactor ?? 167,
+          "Volumetric factor",
+          2
+        );
+
+        if (volumetricFactor === null || volumetricFactor <= 0) {
+          throw new Error(
+            "Volumetric factor must be greater than zero."
+          );
+        }
+
+        if (volumeCbm !== null) {
+          volumetricWeightKg = Number(
+            (volumeCbm * volumetricFactor).toFixed(3)
+          );
+        }
+
+        if (grossWeightKg !== null || volumetricWeightKg !== null) {
+          chargeableWeightKg = Number(
+            Math.max(
+              grossWeightKg || 0,
+              volumetricWeightKg || 0
+            ).toFixed(3)
+          );
+        }
+      }
+
       const etd = validDate(body.etd, "ETD");
       const eta = validDate(body.eta, "ETA");
 
@@ -256,6 +330,11 @@ export async function POST(request, { params }) {
         ),
         etd,
         eta,
+        grossWeightKg,
+        volumeCbm,
+        volumetricFactor,
+        volumetricWeightKg,
+        chargeableWeightKg,
         revenue: validAmount(body.revenue, "Revenue"),
         cost: validAmount(body.cost, "Cost"),
         currency,

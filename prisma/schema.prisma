@@ -1,4 +1,3 @@
-
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
@@ -104,12 +103,12 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  operationsCreated    Operation[]            @relation("OperationCreator")
-  assignedServices     OperationService[]     @relation("ServiceAssignee")
-  serviceStatusChanges ServiceStatusHistory[] @relation("ServiceStatusChanger")
-  crmActivities        CRMActivity[]          @relation("CRMActivityCreator")
-  agentEvaluationsCreated AgentEvaluation[] @relation("AgentEvaluationCreator")
-  agentInteractionsCreated AgentInteraction[] @relation("AgentInteractionCreator")
+  operationsCreated        Operation[]            @relation("OperationCreator")
+  assignedServices         OperationService[]     @relation("ServiceAssignee")
+  serviceStatusChanges     ServiceStatusHistory[] @relation("ServiceStatusChanger")
+  crmActivities            CRMActivity[]          @relation("CRMActivityCreator")
+  agentEvaluationsCreated  AgentEvaluation[]      @relation("AgentEvaluationCreator")
+  agentInteractionsCreated AgentInteraction[]     @relation("AgentInteractionCreator")
 }
 
 model Company {
@@ -127,16 +126,15 @@ model Company {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  
-contacts           CompanyContact[]
-operations         Operation[]
-crmActivities      CRMActivity[]
-operationServices  OperationService[] @relation("AgentOperationServices")
-carrierOperationServices OperationService[] @relation("CarrierOperationServices")
+  contacts                 CompanyContact[]
+  operations               Operation[]
+  crmActivities            CRMActivity[]
+  operationServices        OperationService[] @relation("AgentOperationServices")
+  carrierOperationServices OperationService[] @relation("CarrierOperationServices")
+  agentEvaluations         AgentEvaluation[]  @relation("AgentEvaluations")
+  agentInteractions        AgentInteraction[] @relation("AgentInteractions")
 
   @@map("Customer")
-  agentEvaluations AgentEvaluation[] @relation("AgentEvaluations")
-  agentInteractions AgentInteraction[] @relation("AgentInteractions")
 }
 
 model CompanyContact {
@@ -155,7 +153,7 @@ model CompanyContact {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
-  company       Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  company       Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
   crmActivities CRMActivity[]
 
   @@index([companyId], map: "CustomerContact_customerId_idx")
@@ -205,28 +203,27 @@ model Operation {
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
 
-  company   Company            @relation(fields: [companyId], references: [id])
-  createdBy User               @relation("OperationCreator", fields: [createdById], references: [id])
-  services  OperationService[]
+  company           Company            @relation(fields: [companyId], references: [id])
+  createdBy         User               @relation("OperationCreator", fields: [createdById], references: [id])
+  services          OperationService[]
+  agentEvaluations  AgentEvaluation[]
+  agentInteractions AgentInteraction[]
 
   @@index([companyId], map: "Operation_customerId_idx")
   @@index([status])
   @@index([createdById])
   @@index([createdAt])
-  agentEvaluations AgentEvaluation[]
-  agentInteractions AgentInteraction[]
 }
 
 model OperationService {
-  id            String        @id @default(cuid())
-  operationId   String
-  serviceType   ServiceType
-  transportMode TransportMode @default(NOT_APPLICABLE)
-  status        ServiceStatus @default(PENDING)
-   assignedToId   String?
-agentCompanyId String?
-carrierCompanyId String?
-  
+  id               String        @id @default(cuid())
+  operationId      String
+  serviceType      ServiceType
+  transportMode    TransportMode @default(NOT_APPLICABLE)
+  status           ServiceStatus @default(PENDING)
+  assignedToId     String?
+  agentCompanyId   String?
+  carrierCompanyId String?
 
   origin          String?
   destination     String?
@@ -234,6 +231,14 @@ carrierCompanyId String?
   agent           String?
   bookingNumber   String?
   containerNumber String?
+  // Cargo Measurements
+  grossWeightKg   Decimal? @db.Decimal(12, 3)
+  volumeCbm       Decimal? @db.Decimal(12, 4)
+
+  // Air Freight Calculations
+  volumetricFactor   Decimal? @db.Decimal(8, 2)
+  volumetricWeightKg Decimal? @db.Decimal(12, 3)
+  chargeableWeightKg Decimal? @db.Decimal(12, 3)
 
   etd DateTime?
   eta DateTime?
@@ -248,15 +253,15 @@ carrierCompanyId String?
   isArchived Boolean   @default(false)
   archivedAt DateTime?
 
-  operation     Operation              @relation(fields: [operationId], references: [id], onDelete: Cascade)
-  assignedTo    User?                  @relation("ServiceAssignee", fields: [assignedToId], references: [id])
-  agentCompany  Company?               @relation("AgentOperationServices", fields: [agentCompanyId], references: [id])
-  carrierCompany Company?              @relation("CarrierOperationServices", fields: [carrierCompanyId], references: [id])
-  statusHistory ServiceStatusHistory[]
-agentInteractions AgentInteraction[]
-    @@index([agentCompanyId])
-    @@index([carrierCompanyId])
+  operation         Operation              @relation(fields: [operationId], references: [id], onDelete: Cascade)
+  assignedTo        User?                  @relation("ServiceAssignee", fields: [assignedToId], references: [id])
+  agentCompany      Company?               @relation("AgentOperationServices", fields: [agentCompanyId], references: [id])
+  carrierCompany    Company?               @relation("CarrierOperationServices", fields: [carrierCompanyId], references: [id])
+  statusHistory     ServiceStatusHistory[]
+  agentInteractions AgentInteraction[]
 
+  @@index([agentCompanyId])
+  @@index([carrierCompanyId])
   @@index([operationId])
   @@index([serviceType])
   @@index([status])
@@ -281,15 +286,15 @@ model ServiceStatusHistory {
 }
 
 model AgentEvaluation {
-  id              String   @id @default(cuid())
-  agentCompanyId  String
-  operationId     String?
-  interactionId String? @unique
-  createdById     String
+  id             String  @id @default(cuid())
+  agentCompanyId String
+  operationId    String?
+  interactionId  String? @unique
+  createdById    String
 
   source          AgentEvaluationSource @default(MANUAL)
-  interactionType AgentInteractionType @default(GENERAL)
-  interactionDate DateTime @default(now())
+  interactionType AgentInteractionType  @default(GENERAL)
+  interactionDate DateTime              @default(now())
 
   responseSpeed       Int
   cooperation         Int
@@ -300,9 +305,9 @@ model AgentEvaluation {
   comments  String?
   createdAt DateTime @default(now())
 
-  agent     Company   @relation("AgentEvaluations", fields: [agentCompanyId], references: [id])
-  operation Operation? @relation(fields: [operationId], references: [id])
-  createdBy User      @relation("AgentEvaluationCreator", fields: [createdById], references: [id])
+  agent       Company           @relation("AgentEvaluations", fields: [agentCompanyId], references: [id])
+  operation   Operation?        @relation(fields: [operationId], references: [id])
+  createdBy   User              @relation("AgentEvaluationCreator", fields: [createdById], references: [id])
   interaction AgentInteraction? @relation(fields: [interactionId], references: [id], onDelete: SetNull)
 
   @@index([agentCompanyId])
@@ -312,14 +317,14 @@ model AgentEvaluation {
 }
 
 model AgentInteraction {
-  id             String   @id @default(cuid())
+  id             String  @id @default(cuid())
   agentCompanyId String
   operationId    String?
   serviceId      String?
   createdById    String
 
   interactionType AgentInteractionType
-  interactionDate DateTime @default(now())
+  interactionDate DateTime             @default(now())
   notes           String?
 
   promptStatus AgentInteractionPromptStatus @default(PENDING)
@@ -327,10 +332,10 @@ model AgentInteraction {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  agent     Company          @relation("AgentInteractions", fields: [agentCompanyId], references: [id])
-  operation Operation?       @relation(fields: [operationId], references: [id], onDelete: SetNull)
+  agent     Company           @relation("AgentInteractions", fields: [agentCompanyId], references: [id])
+  operation Operation?        @relation(fields: [operationId], references: [id], onDelete: SetNull)
   service   OperationService? @relation(fields: [serviceId], references: [id], onDelete: SetNull)
-  createdBy User             @relation("AgentInteractionCreator", fields: [createdById], references: [id])
+  createdBy User              @relation("AgentInteractionCreator", fields: [createdById], references: [id])
 
   evaluation AgentEvaluation?
 

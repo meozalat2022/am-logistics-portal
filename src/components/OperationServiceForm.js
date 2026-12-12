@@ -45,12 +45,34 @@ const inputClass =
 
 const labelClass = "mb-1.5 block text-sm font-medium text-gray-700";
 
+function calculateAirFreightWeights(grossWeight, volume, factor) {
+  const gross = Number(grossWeight) || 0;
+  const cbm = Number(volume) || 0;
+  const volumetricFactor = Number(factor) || 0;
+
+  const volumetricWeight =
+    cbm > 0 && volumetricFactor > 0
+      ? cbm * volumetricFactor
+      : 0;
+
+  return {
+    volumetricWeightKg:
+      volumetricWeight > 0 ? volumetricWeight.toFixed(3) : "",
+    chargeableWeightKg:
+      gross > 0 || volumetricWeight > 0
+        ? Math.max(gross, volumetricWeight).toFixed(3)
+        : "",
+  };
+}
+
 export default function OperationServiceForm({
   service,
   index,
   onChange,
   onRemove,
   users = [],
+  agents = [],
+  carriers = [],
 }) {
   const [expanded, setExpanded] = useState(true);
 
@@ -66,12 +88,33 @@ export default function OperationServiceForm({
     service.serviceType
   );
 
+
+
+
   function updateField(field, value) {
-    onChange({
+    const updatedService = {
       ...service,
       [field]: value,
-    });
+    };
+
+    if (service.serviceType === "AIR_FREIGHT") {
+      const calculations = calculateAirFreightWeights(
+        updatedService.grossWeightKg,
+        updatedService.volumeCbm,
+        updatedService.volumetricFactor
+      );
+
+      Object.assign(updatedService, calculations);
+    }
+
+    onChange(updatedService);
   }
+
+  const carrierSelection =
+    service.carrierCompanyId || (service.carrier ? "OTHER" : "");
+
+  const agentSelection =
+    service.agentCompanyId || (service.agent ? "OTHER" : "");
 
   function handleServiceTypeChange(value) {
     const selected = serviceTypes.find((item) => item.value === value);
@@ -84,10 +127,17 @@ export default function OperationServiceForm({
       destination: "",
       carrier: "",
       agent: "",
+      carrierCompanyId: "",
+      agentCompanyId: "",
       bookingNumber: "",
       containerNumber: "",
       etd: "",
       eta: "",
+      grossWeightKg: "",
+      volumeCbm: "",
+      volumetricFactor: value === "AIR_FREIGHT" ? "167" : "",
+      volumetricWeightKg: "",
+      chargeableWeightKg: "",
     });
   }
 
@@ -230,29 +280,154 @@ export default function OperationServiceForm({
                       />
                     </div>
 
+
+
+                    {/* 
                     <div>
                       <label className={labelClass}>Carrier</label>
-                      <input
-                        value={service.carrier}
-                        onChange={(event) =>
-                          updateField("carrier", event.target.value)
+                      <select
+                        value={
+                          service.carrierCompanyId ||
+                          (service.carrier ? "OTHER" : "")
                         }
-                        placeholder="Carrier name"
+                        onChange={(event) => {
+                          const value = event.target.value;
+
+                          onChange({
+                            ...service,
+                            carrierCompanyId: value === "OTHER" ? "" : value,
+                            carrier: "",
+                          });
+                        }}
                         className={inputClass}
-                      />
+                      >
+                        <option value="">Select carrier</option>
+                        {carriers.map((carrier) => (
+                          <option key={carrier.id} value={carrier.id}>
+                            {carrier.companyCode} — {carrier.companyName}
+                          </option>
+                        ))}
+                        <option value="OTHER">Other / Not Listed</option>
+                      </select>
+
+                      {service.carrierCompanyId === "" &&
+                        service.carrier && (
+                          <input
+                            value={service.carrier}
+                            onChange={(event) =>
+                              updateField("carrier", event.target.value)
+                            }
+                            placeholder="Enter carrier company name"
+                            className={`${inputClass} mt-2`}
+                          />
+                        )}
+
+                      {!service.carrierCompanyId &&
+                        !service.carrier &&
+                        service.carrierCompanyId === "" && (
+                          <></>
+                        )}
+                    </div> */}
+
+                    <div>
+                      <label className={labelClass}>Carrier</label>
+                      <select
+                        value={carrierSelection}
+                        onChange={(event) => {
+                          const value = event.target.value;
+
+                          onChange({
+                            ...service,
+                            carrierCompanyId: value === "OTHER" ? "" : value,
+                            carrier: value === "OTHER" ? service.carrier : "",
+                          });
+                        }}
+                        className={inputClass}
+                      >
+                        <option value="">Select carrier</option>
+                        {carriers.map((carrier) => (
+                          <option key={carrier.id} value={carrier.id}>
+                            {carrier.companyCode} — {carrier.companyName}
+                          </option>
+                        ))}
+                        <option value="OTHER">Other / Not Listed</option>
+                      </select>
+
+                      {carrierSelection === "OTHER" && (
+                        <input
+                          value={service.carrier}
+                          onChange={(event) => updateField("carrier", event.target.value)}
+                          placeholder="Enter carrier company name"
+                          className={`${inputClass} mt-2`}
+                        />
+                      )}
                     </div>
+
+
 
                     <div>
                       <label className={labelClass}>Agent</label>
+                      <select
+                        value={agentSelection}
+                        onChange={(event) => {
+                          const value = event.target.value;
+
+                          onChange({
+                            ...service,
+                            agentCompanyId: value === "OTHER" ? "" : value,
+                            agent: value === "OTHER" ? service.agent : "",
+                          });
+                        }}
+                        className={inputClass}
+                      >
+                        <option value="">Select Agent</option>
+                        {agents.map((agent) => (
+                          <option key={agent.id} value={agent.id}>
+                            {agent.companyCode} — {agent.companyName}
+                          </option>
+                        ))}
+                        <option value="OTHER">Other / Not Listed</option>
+                      </select>
+
+                      {agentSelection === "OTHER" && (
+                        <input
+                          value={service.agent}
+                          onChange={(event) => updateField("agent", event.target.value)}
+                          placeholder="Enter Agent company name"
+                          className={`${inputClass} mt-2`}
+                        />
+                      )}
+                    </div>
+
+                    {/* <div>
+                      <label className={labelClass}>Registered Agent</label>
+                      <select
+                        value={service.agentCompanyId || ""}
+                        onChange={(event) =>
+                          updateField("agentCompanyId", event.target.value)
+                        }
+                        className={inputClass}
+                      >
+                        <option value="">Select registered Agent</option>
+                        {agents.map((agent) => (
+                          <option key={agent.id} value={agent.id}>
+                            {agent.companyCode} — {agent.companyName}
+                          </option>
+                        ))}
+                      </select>
+                    </div> */}
+                    {/* 
+                    <div>
+                      <label className={labelClass}>Agent (Other)</label>
                       <input
                         value={service.agent}
                         onChange={(event) =>
                           updateField("agent", event.target.value)
                         }
-                        placeholder="Agent name"
+                        placeholder="Unregistered Agent name"
                         className={inputClass}
                       />
-                    </div>
+                    </div> */}
 
                     {showBookingDetails && (
                       <>
@@ -314,6 +489,99 @@ export default function OperationServiceForm({
                   </div>
                 </div>
               )}
+
+              {["FCL", "LCL", "AIR_FREIGHT"].includes(
+                service.serviceType
+              ) && (
+                  <div>
+                    <h3 className="mb-4 text-sm font-semibold text-[#062F5B]">
+                      Cargo Measurements
+                    </h3>
+
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                      <div>
+                        <label className={labelClass}>
+                          Gross Weight (KG)
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.001"
+                          value={service.grossWeightKg || ""}
+                          onChange={(event) =>
+                            updateField("grossWeightKg", event.target.value)
+                          }
+                          placeholder="Enter gross weight"
+                          className={inputClass}
+                        />
+                      </div>
+
+                      <div>
+                        <label className={labelClass}>
+                          Volume (CBM)
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.0001"
+                          value={service.volumeCbm || ""}
+                          onChange={(event) =>
+                            updateField("volumeCbm", event.target.value)
+                          }
+                          placeholder="Enter volume"
+                          className={inputClass}
+                        />
+                      </div>
+
+                      {service.serviceType === "AIR_FREIGHT" && (
+                        <>
+                          <div>
+                            <label className={labelClass}>
+                              Volumetric Factor (KG/CBM)
+                            </label>
+                            <input
+                              type="number"
+                              min="0"
+                              step="1"
+                              value={service.volumetricFactor || ""}
+                              onChange={(event) =>
+                                updateField(
+                                  "volumetricFactor",
+                                  event.target.value
+                                )
+                              }
+                              className={inputClass}
+                            />
+                          </div>
+
+                          <div>
+                            <label className={labelClass}>
+                              Volumetric Weight (KG)
+                            </label>
+                            <input
+                              type="text"
+                              readOnly
+                              value={service.volumetricWeightKg || ""}
+                              className={`${inputClass} bg-gray-100`}
+                            />
+                          </div>
+
+                          <div>
+                            <label className={labelClass}>
+                              Chargeable Weight (KG)
+                            </label>
+                            <input
+                              type="text"
+                              readOnly
+                              value={service.chargeableWeightKg || ""}
+                              className={`${inputClass} bg-blue-50 font-semibold`}
+                            />
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                )}
 
               <div>
                 <h3 className="mb-4 text-sm font-semibold text-[#062F5B]">

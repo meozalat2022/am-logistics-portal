@@ -95,6 +95,35 @@ function validAmount(value, field) {
   return amount.toFixed(2);
 }
 
+
+
+function validMeasurement(value, fieldName, decimalPlaces = 3) {
+  if (value === undefined || value === null || value === "") {
+    return null;
+  }
+
+  const measurementString = String(value).trim();
+
+  const pattern = new RegExp(
+    `^\\d+(\\.\\d{1,${decimalPlaces}})?$`
+  );
+
+  if (!pattern.test(measurementString)) {
+    throw new Error(
+      `${fieldName} must be a non-negative number with up to ${decimalPlaces} decimal places.`
+    );
+  }
+
+  const measurement = Number(measurementString);
+
+  if (!Number.isFinite(measurement)) {
+    throw new Error(`${fieldName} must be a valid number.`);
+  }
+
+  return measurement;
+}
+
+
 export async function PATCH(request, { params }) {
   request.headers.get("cookie");
 
@@ -141,12 +170,18 @@ export async function PATCH(request, { params }) {
         operationId: id,
         isArchived: false,
       },
+
       select: {
         id: true,
         status: true,
+        serviceType: true,
         etd: true,
         eta: true,
+        grossWeightKg: true,
+        volumeCbm: true,
+        volumetricFactor: true,
       },
+
     });
 
     if (!existing) {
@@ -226,32 +261,32 @@ export async function PATCH(request, { params }) {
 
 
       if (Object.hasOwn(body, "carrierCompanyId")) {
-  const carrierCompanyId = optionalText(
-    body.carrierCompanyId,
-    "Registered Carrier",
-    100
-  );
+        const carrierCompanyId = optionalText(
+          body.carrierCompanyId,
+          "Registered Carrier",
+          100
+        );
 
-  if (carrierCompanyId) {
-    const carrierCompany = await prisma.company.findFirst({
-      where: {
-        id: carrierCompanyId,
-        companyTypes: { has: "CARRIER" },
-        isActive: true,
-      },
-      select: { id: true },
-    });
+        if (carrierCompanyId) {
+          const carrierCompany = await prisma.company.findFirst({
+            where: {
+              id: carrierCompanyId,
+              companyTypes: { has: "CARRIER" },
+              isActive: true,
+            },
+            select: { id: true },
+          });
 
-    if (!carrierCompany) {
-      throw new Error(
-        "Selected Carrier does not exist, is inactive, or is not registered as a Carrier."
-      );
-    }
-  }
+          if (!carrierCompany) {
+            throw new Error(
+              "Selected Carrier does not exist, is inactive, or is not registered as a Carrier."
+            );
+          }
+        }
 
-  data.carrierCompanyId = carrierCompanyId;
-}
-      
+        data.carrierCompanyId = carrierCompanyId;
+      }
+
       const textFields = {
         origin: 255,
         destination: 255,
@@ -289,6 +324,94 @@ export async function PATCH(request, { params }) {
 
       if (Object.hasOwn(body, "cost")) {
         data.cost = validAmount(body.cost, "Cost");
+      }
+
+      const effectiveServiceType = Object.hasOwn(body, "serviceType")
+        ? body.serviceType
+        : existing.serviceType;
+
+      const supportsCargoMeasurements = [
+        "FCL",
+        "LCL",
+        "AIR_FREIGHT",
+      ].includes(effectiveServiceType);
+
+      const measurementFields = [
+        "grossWeightKg",
+        "volumeCbm",
+        "volumetricFactor",
+      ];
+
+      const measurementsChanged =
+        measurementFields.some((field) => Object.hasOwn(body, field)) ||
+        Object.hasOwn(body, "serviceType");
+
+      if (measurementsChanged) {
+        if (!supportsCargoMeasurements) {
+          data.grossWeightKg = null;
+          data.volumeCbm = null;
+          data.volumetricFactor = null;
+          data.volumetricWeightKg = null;
+          data.chargeableWeightKg = null;
+        } else {
+          const grossWeightKg = validMeasurement(
+            Object.hasOwn(body, "grossWeightKg")
+              ? body.grossWeightKg
+              : existing.grossWeightKg,
+            "Gross weight",
+            3
+          );
+
+          const volumeCbm = validMeasurement(
+            Object.hasOwn(body, "volumeCbm")
+              ? body.volumeCbm
+              : existing.volumeCbm,
+            "Volume",
+            4
+          );
+
+          data.grossWeightKg = grossWeightKg;
+          data.volumeCbm = volumeCbm;
+
+          if (effectiveServiceType === "AIR_FREIGHT") {
+            const volumetricFactor = validMeasurement(
+              Object.hasOwn(body, "volumetricFactor")
+                ? body.volumetricFactor
+                : existing.volumetricFactor ?? 167,
+              "Volumetric factor",
+              2
+            );
+
+            if (volumetricFactor === null || volumetricFactor <= 0) {
+              throw new Error(
+                "Volumetric factor must be greater than zero."
+              );
+            }
+
+            const volumetricWeightKg =
+              volumeCbm !== null
+                ? Number((volumeCbm * volumetricFactor).toFixed(3))
+                : null;
+
+            const chargeableWeightKg =
+              grossWeightKg !== null || volumetricWeightKg !== null
+                ? Number(
+                  Math.max(
+                    grossWeightKg || 0,
+                    volumetricWeightKg || 0
+                  ).toFixed(3)
+                )
+                : null;
+
+            data.volumetricFactor = volumetricFactor;
+            data.volumetricWeightKg = volumetricWeightKg;
+            data.chargeableWeightKg = chargeableWeightKg;
+          } else {
+            data.volumetricFactor = null;
+            data.volumetricWeightKg = null;
+            data.chargeableWeightKg = null;
+          }
+        }
       }
 
       if (Object.hasOwn(body, "currency")) {
@@ -363,17 +486,18 @@ export async function PATCH(request, { params }) {
         });
       }
 
-            return tx.operationService.findUnique({
+
+      return tx.operationService.findUnique({
         where: { id: serviceId },
-        carrierCompany: {
-  select: {
-    id: true,
-    companyCode: true,
-    companyName: true,
-    companyTypes: true,
-  },
-},
         include: {
+          carrierCompany: {
+            select: {
+              id: true,
+              companyCode: true,
+              companyName: true,
+              companyTypes: true,
+            },
+          },
           agentCompany: {
             select: {
               id: true,

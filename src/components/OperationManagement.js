@@ -44,16 +44,40 @@ const emptyService = {
   carrierCompanyId: "",
   agent: "",
   agentCompanyId: "",
-
   bookingNumber: "",
   containerNumber: "",
   etd: "",
   eta: "",
+  grossWeightKg: "",
+  volumeCbm: "",
+  volumetricFactor: "",
+  volumetricWeightKg: "",
+  chargeableWeightKg: "",
   revenue: "",
   cost: "",
   currency: "USD",
   notes: "",
 };
+
+function calculateAirFreightWeights(grossWeight, volume, factor) {
+  const gross = Number(grossWeight) || 0;
+  const cbm = Number(volume) || 0;
+  const volumetricFactor = Number(factor) || 0;
+
+  const volumetricWeight =
+    cbm > 0 && volumetricFactor > 0
+      ? cbm * volumetricFactor
+      : 0;
+
+  return {
+    volumetricWeightKg:
+      volumetricWeight > 0 ? volumetricWeight.toFixed(3) : "",
+    chargeableWeightKg:
+      gross > 0 || volumetricWeight > 0
+        ? Math.max(gross, volumetricWeight).toFixed(3)
+        : "",
+  };
+}
 
 function dateValue(value) {
   if (!value) return "";
@@ -107,7 +131,7 @@ export default function OperationManagement({ operation }) {
 
   const [archiveService, setArchiveService] = useState(null);
   const [recordingInteractionId, setRecordingInteractionId] = useState(null);
-const [interactionNotes, setInteractionNotes] = useState("");
+  const [interactionNotes, setInteractionNotes] = useState("");
 
   useEffect(() => {
     async function loadUsers() {
@@ -239,6 +263,13 @@ const [interactionNotes, setInteractionNotes] = useState("");
       containerNumber: service.containerNumber || "",
       etd: dateValue(service.etd),
       eta: dateValue(service.eta),
+      grossWeightKg: service.grossWeightKg ?? "",
+      volumeCbm: service.volumeCbm ?? "",
+      volumetricFactor:
+        service.volumetricFactor ??
+        (service.serviceType === "AIR_FREIGHT" ? "167" : ""),
+      volumetricWeightKg: service.volumetricWeightKg ?? "",
+      chargeableWeightKg: service.chargeableWeightKg ?? "",
       revenue: service.revenue ?? "",
       cost: service.cost ?? "",
       currency: service.currency || "USD",
@@ -334,44 +365,81 @@ const [interactionNotes, setInteractionNotes] = useState("");
 
 
   async function recordQuotationResponse(service) {
-  if (!service.agentCompanyId) {
-    setError("This service has no registered Agent.");
-    return;
+    if (!service.agentCompanyId) {
+      setError("This service has no registered Agent.");
+      return;
+    }
+
+    clearMessages();
+    setSaving(true);
+
+    try {
+      await request(
+        `/api/operations/${operation.id}/services/${service.id}/agent-interactions`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            notes: interactionNotes,
+          }),
+        }
+      );
+
+      setRecordingInteractionId(null);
+      setInteractionNotes("");
+      setMessage(
+        "Quotation response recorded. Agent evaluation is now pending."
+      );
+      router.refresh();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
   }
 
-  clearMessages();
-  setSaving(true);
 
-  try {
-    await request(
-      `/api/operations/${operation.id}/services/${service.id}/agent-interactions`,
-      {
-        method: "POST",
-        body: JSON.stringify({
-          notes: interactionNotes,
-        }),
-      }
-    );
-
-    setRecordingInteractionId(null);
-    setInteractionNotes("");
-    setMessage(
-      "Quotation response recorded. Agent evaluation is now pending."
-    );
-    router.refresh();
-  } catch (err) {
-    setError(err.message);
-  } finally {
-    setSaving(false);
-  }
-}
 
   function updateServiceField(field, value) {
-    setServiceForm((current) => ({
-      ...current,
-      [field]: value,
-    }));
+    setServiceForm((current) => {
+      const updated = {
+        ...current,
+        [field]: value,
+      };
+
+      if (field === "serviceType") {
+        if (value === "AIR_FREIGHT") {
+          updated.volumetricFactor =
+            current.volumetricFactor || "167";
+        } else {
+          updated.volumetricFactor = "";
+          updated.volumetricWeightKg = "";
+          updated.chargeableWeightKg = "";
+        }
+      }
+
+      if (
+        updated.serviceType === "AIR_FREIGHT" &&
+        [
+          "serviceType",
+          "grossWeightKg",
+          "volumeCbm",
+          "volumetricFactor",
+        ].includes(field)
+      ) {
+        Object.assign(
+          updated,
+          calculateAirFreightWeights(
+            updated.grossWeightKg,
+            updated.volumeCbm,
+            updated.volumetricFactor
+          )
+        );
+      }
+
+      return updated;
+    });
   }
+
 
   const inputClass =
     "mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 outline-none focus:border-[#062F5B] focus:ring-1 focus:ring-[#062F5B]";
@@ -603,19 +671,19 @@ const [interactionNotes, setInteractionNotes] = useState("");
 
 
                   {service.agentCompanyId && (
-  <button
-    type="button"
-    className="rounded-lg border border-orange-200 px-3 py-2 text-sm font-medium text-orange-700 hover:bg-orange-50 disabled:opacity-50"
-    onClick={() => {
-      clearMessages();
-      setRecordingInteractionId(service.id);
-      setInteractionNotes("");
-    }}
-    disabled={saving}
-  >
-    Record Quotation Response
-  </button>
-)}
+                    <button
+                      type="button"
+                      className="rounded-lg border border-orange-200 px-3 py-2 text-sm font-medium text-orange-700 hover:bg-orange-50 disabled:opacity-50"
+                      onClick={() => {
+                        clearMessages();
+                        setRecordingInteractionId(service.id);
+                        setInteractionNotes("");
+                      }}
+                      disabled={saving}
+                    >
+                      Record Quotation Response
+                    </button>
+                  )}
 
                   <button
                     type="button"
@@ -630,62 +698,119 @@ const [interactionNotes, setInteractionNotes] = useState("");
                 </div>
               </div>
 
+              {["FCL", "LCL", "AIR_FREIGHT"].includes(service.serviceType) && (
+                <div className="mt-4 rounded-lg border border-blue-100 bg-blue-50/50 p-4">
+                  <h4 className="mb-3 text-sm font-semibold text-[#062F5B]">
+                    Cargo Measurements
+                  </h4>
 
+                  <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
+                    <div>
+                      <p className="text-xs text-gray-500">Gross Weight</p>
+                      <p className="mt-1 text-sm font-semibold text-gray-800">
+                        {service.grossWeightKg != null
+                          ? `${Number(service.grossWeightKg).toLocaleString()} KG`
+                          : "—"}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-xs text-gray-500">Volume</p>
+                      <p className="mt-1 text-sm font-semibold text-gray-800">
+                        {service.volumeCbm != null
+                          ? `${Number(service.volumeCbm).toLocaleString()} CBM`
+                          : "—"}
+                      </p>
+                    </div>
+
+                    {service.serviceType === "AIR_FREIGHT" && (
+                      <>
+                        <div>
+                          <p className="text-xs text-gray-500">Volumetric Factor</p>
+                          <p className="mt-1 text-sm font-semibold text-gray-800">
+                            {service.volumetricFactor != null
+                              ? `${Number(service.volumetricFactor)} KG/CBM`
+                              : "—"}
+                          </p>
+                        </div>
+
+                        <div>
+                          <p className="text-xs text-gray-500">Volumetric Weight</p>
+                          <p className="mt-1 text-sm font-semibold text-gray-800">
+                            {service.volumetricWeightKg != null
+                              ? `${Number(service.volumetricWeightKg).toFixed(3)} KG`
+                              : "—"}
+                          </p>
+                        </div>
+
+                        <div>
+                          <p className="text-xs text-gray-500">Chargeable Weight</p>
+                          <p className="mt-1 text-sm font-bold text-[#062F5B]">
+                            {service.chargeableWeightKg != null
+                              ? `${Number(service.chargeableWeightKg).toFixed(3)} KG`
+                              : "—"}
+                          </p>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
 
 
               {recordingInteractionId === service.id && (
-  <form
-    onSubmit={(event) => {
-      event.preventDefault();
-      recordQuotationResponse(service);
-    }}
-    className="mt-4 space-y-3 rounded-lg border border-orange-200 bg-orange-50 p-4"
-  >
-    <h4 className="font-semibold text-[#062F5B]">
-      Record Agent Quotation Response
-    </h4>
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    recordQuotationResponse(service);
+                  }}
+                  className="mt-4 space-y-3 rounded-lg border border-orange-200 bg-orange-50 p-4"
+                >
+                  <h4 className="font-semibold text-[#062F5B]">
+                    Record Agent Quotation Response
+                  </h4>
 
-    <p className="text-sm text-gray-600">
-      Agent: {service.agentCompany?.companyCode || ""}
-      {" — "}
-      {service.agentCompany?.companyName || "Registered Agent"}
-    </p>
+                  <p className="text-sm text-gray-600">
+                    Agent: {service.agentCompany?.companyCode || ""}
+                    {" — "}
+                    {service.agentCompany?.companyName || "Registered Agent"}
+                  </p>
 
-    <label className={labelClass}>
-      Interaction Notes (Optional)
-      <textarea
-        className={inputClass}
-        rows={3}
-        maxLength={2000}
-        value={interactionNotes}
-        onChange={(e) => setInteractionNotes(e.target.value)}
-        placeholder="Record details about the quotation response..."
-      />
-    </label>
+                  <label className={labelClass}>
+                    Interaction Notes (Optional)
+                    <textarea
+                      className={inputClass}
+                      rows={3}
+                      maxLength={2000}
+                      value={interactionNotes}
+                      onChange={(e) => setInteractionNotes(e.target.value)}
+                      placeholder="Record details about the quotation response..."
+                    />
+                  </label>
 
-    <div className="flex flex-wrap gap-2">
-      <button
-        type="submit"
-        className={buttonClass}
-        disabled={saving}
-      >
-        {saving ? "Recording..." : "Record Response"}
-      </button>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="submit"
+                      className={buttonClass}
+                      disabled={saving}
+                    >
+                      {saving ? "Recording..." : "Record Response"}
+                    </button>
 
-      <button
-        type="button"
-        className="rounded-lg border border-gray-300 px-4 py-2 text-sm"
-        onClick={() => {
-          setRecordingInteractionId(null);
-          setInteractionNotes("");
-        }}
-        disabled={saving}
-      >
-        Cancel
-      </button>
-    </div>
-  </form>
-)}
+                    <button
+                      type="button"
+                      className="rounded-lg border border-gray-300 px-4 py-2 text-sm"
+                      onClick={() => {
+                        setRecordingInteractionId(null);
+                        setInteractionNotes("");
+                      }}
+                      disabled={saving}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
 
               {editingServiceId === service.id && (
                 <ServiceEditor
@@ -820,6 +945,12 @@ function ServiceEditor({
   labelClass,
   buttonClass,
 }) {
+
+  const agentSelection =
+    form.agentCompanyId || (form.agent ? "OTHER" : "");
+
+  const carrierSelection =
+    form.carrierCompanyId || (form.carrier ? "OTHER" : "");
   const transportRequired = [
     "FCL",
     "LCL",
@@ -891,8 +1022,6 @@ function ServiceEditor({
             {[
               ["origin", "Origin"],
               ["destination", "Destination"],
-              ["carrier", "Carrier (Other)"],
-              ["agent", "Agent"],
               ["bookingNumber", "Booking Number"],
             ].map(([field, label]) => (
               <label key={field} className={labelClass}>
@@ -905,58 +1034,86 @@ function ServiceEditor({
               </label>
             ))}
 
-            <label className={labelClass}>
-              Registered Agent (Company Master)
+                      <label className={labelClass}>
+              Agent
               <select
                 className={inputClass}
-                value={form.agentCompanyId}
-                onChange={(e) => onChange("agentCompanyId", e.target.value)}
+                value={agentSelection}
+                onChange={(e) => {
+                  const value = e.target.value;
+
+                  if (value === "OTHER") {
+                    onChange("agentCompanyId", "");
+                  } else {
+                    onChange("agentCompanyId", value);
+                    onChange("agent", "");
+                  }
+                }}
               >
-                <option value="">No registered Agent selected</option>
+                <option value="">No Agent selected</option>
                 {agents.map((agent) => (
                   <option key={agent.id} value={agent.id}>
                     {agent.companyCode} — {agent.companyName}
                   </option>
                 ))}
+                <option value="OTHER">Other / Not Listed</option>
               </select>
+
+              {agentSelection === "OTHER" && (
+                <input
+                  className={inputClass}
+                  value={form.agent}
+                  maxLength={255}
+                  onChange={(e) => onChange("agent", e.target.value)}
+                  placeholder="Enter Agent company name"
+                />
+              )}
 
               {loadingAgents && (
                 <span className="mt-1 block text-xs text-gray-500">
                   Loading registered Agents...
                 </span>
               )}
-
-              {!loadingAgents && agents.length === 0 && (
-                <span className="mt-1 block text-xs text-gray-500">
-                  No active registered Agents found.
-                </span>
-              )}
             </label>
 
             <label className={labelClass}>
-              Registered Carrier (Company Master)
+              Carrier
               <select
                 className={inputClass}
-                value={form.carrierCompanyId}
-                onChange={(e) => onChange("carrierCompanyId", e.target.value)}
+                value={carrierSelection}
+                onChange={(e) => {
+                  const value = e.target.value;
+
+                  if (value === "OTHER") {
+                    onChange("carrierCompanyId", "");
+                  } else {
+                    onChange("carrierCompanyId", value);
+                    onChange("carrier", "");
+                  }
+                }}
               >
-                <option value="">No registered Carrier selected</option>
+                <option value="">No Carrier selected</option>
                 {carriers.map((carrier) => (
                   <option key={carrier.id} value={carrier.id}>
                     {carrier.companyCode} — {carrier.companyName}
                   </option>
                 ))}
+                <option value="OTHER">Other / Not Listed</option>
               </select>
+
+              {carrierSelection === "OTHER" && (
+                <input
+                  className={inputClass}
+                  value={form.carrier}
+                  maxLength={255}
+                  onChange={(e) => onChange("carrier", e.target.value)}
+                  placeholder="Enter Carrier company name"
+                />
+              )}
 
               {loadingCarriers && (
                 <span className="mt-1 block text-xs text-gray-500">
                   Loading registered Carriers...
-                </span>
-              )}
-
-              {!loadingCarriers && carriers.length === 0 && (
-                <span className="mt-1 block text-xs text-gray-500">
-                  No active registered Carriers found.
                 </span>
               )}
             </label>
@@ -994,6 +1151,81 @@ function ServiceEditor({
               />
             </label>
           </>
+        )}
+
+
+                {["FCL", "LCL", "AIR_FREIGHT"].includes(form.serviceType) && (
+          <div className="sm:col-span-2 lg:col-span-3 rounded-lg border border-blue-100 bg-blue-50/50 p-4">
+            <h5 className="mb-3 text-sm font-semibold text-[#062F5B]">
+              Cargo Measurements
+            </h5>
+
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <label className={labelClass}>
+                Gross Weight (KG)
+                <input
+                  type="number"
+                  min="0"
+                  step="0.001"
+                  className={inputClass}
+                  value={form.grossWeightKg}
+                  onChange={(e) =>
+                    onChange("grossWeightKg", e.target.value)
+                  }
+                />
+              </label>
+
+              <label className={labelClass}>
+                Volume (CBM)
+                <input
+                  type="number"
+                  min="0"
+                  step="0.0001"
+                  className={inputClass}
+                  value={form.volumeCbm}
+                  onChange={(e) =>
+                    onChange("volumeCbm", e.target.value)
+                  }
+                />
+              </label>
+
+              {form.serviceType === "AIR_FREIGHT" && (
+                <>
+                  <label className={labelClass}>
+                    Volumetric Factor (KG/CBM)
+                    <input
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      className={inputClass}
+                      value={form.volumetricFactor}
+                      onChange={(e) =>
+                        onChange("volumetricFactor", e.target.value)
+                      }
+                    />
+                  </label>
+
+                  <div>
+                    <p className={labelClass}>Volumetric Weight</p>
+                    <p className="mt-2 text-sm font-semibold text-gray-800">
+                      {form.volumetricWeightKg
+                        ? `${Number(form.volumetricWeightKg).toFixed(3)} KG`
+                        : "—"}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className={labelClass}>Chargeable Weight</p>
+                    <p className="mt-2 text-sm font-bold text-[#062F5B]">
+                      {form.chargeableWeightKg
+                        ? `${Number(form.chargeableWeightKg).toFixed(3)} KG`
+                        : "—"}
+                    </p>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
         )}
 
         <label className={labelClass}>
