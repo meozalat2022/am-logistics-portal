@@ -33,6 +33,17 @@ const serviceTransportModes = {
 };
 
 const validCurrencies = ["USD", "EUR", "EGP", "GBP", "AED", "SAR", "CNY"];
+const validPackageTypes = [
+    "CARTON",
+    "PALLET",
+    "CRATE",
+    "DRUM",
+    "OTHER",
+];
+
+
+
+const cargoServiceTypes = ["FCL", "LCL", "AIR_FREIGHT"];
 
 function optionalText(value, fieldName, maxLength = 500) {
     if (value === undefined || value === null || value === "") return null;
@@ -439,21 +450,142 @@ export async function POST(request) {
                 );
 
 
-                const grossWeightKg = validMeasurement(
-                    service.grossWeightKg,
-                    `Service ${serviceNumber} gross weight`,
-                    3
-                );
-
-                const volumeCbm = validMeasurement(
-                    service.volumeCbm,
-                    `Service ${serviceNumber} volume`,
-                    4
-                );
-
+                let grossWeightKg = null;
+                let volumeCbm = null;
                 let volumetricFactor = null;
                 let volumetricWeightKg = null;
                 let chargeableWeightKg = null;
+
+                let cargoPackagesData = null;
+
+                const hasCargoPackages = Object.prototype.hasOwnProperty.call(
+                    service,
+                    "cargoPackages"
+                );
+
+                if (hasCargoPackages) {
+                    if (!Array.isArray(service.cargoPackages)) {
+                        throw new Error(
+                            `Service ${serviceNumber}: Cargo packages must be an array.`
+                        );
+                    }
+
+                    if (service.cargoPackages.length > 100) {
+                        throw new Error(
+                            `Service ${serviceNumber}: Maximum 100 package lines are allowed.`
+                        );
+                    }
+
+                    if (
+                        service.cargoPackages.length > 0 &&
+                        !cargoServiceTypes.includes(service.serviceType)
+                    ) {
+                        throw new Error(
+                            `Service ${serviceNumber}: Cargo packages are not supported for this service type.`
+                        );
+                    }
+
+                    let totalGrossWeight = 0;
+                    let totalVolume = 0;
+
+                    cargoPackagesData = service.cargoPackages.map((item, packageIndex) => {
+                        const packageNumber = packageIndex + 1;
+
+                        if (
+                            !item ||
+                            typeof item !== "object" ||
+                            Array.isArray(item)
+                        ) {
+                            throw new Error(
+                                `Service ${serviceNumber}, Package ${packageNumber}: Invalid package data.`
+                            );
+                        }
+
+                        if (!validPackageTypes.includes(item.packageType)) {
+                            throw new Error(
+                                `Service ${serviceNumber}, Package ${packageNumber}: Invalid package type.`
+                            );
+                        }
+
+                        const quantity = Number(item.quantity);
+                        const lengthCm = Number(item.lengthCm);
+                        const widthCm = Number(item.widthCm);
+                        const heightCm = Number(item.heightCm);
+                        const packageWeight = Number(item.grossWeightKg);
+
+                        if (!Number.isInteger(quantity) || quantity <= 0) {
+                            throw new Error(
+                                `Service ${serviceNumber}, Package ${packageNumber}: Quantity must be a positive whole number.`
+                            );
+                        }
+
+                        const dimensions = [
+                            ["Length", item.lengthCm, lengthCm],
+                            ["Width", item.widthCm, widthCm],
+                            ["Height", item.heightCm, heightCm],
+                        ];
+
+                        for (const [label, originalValue, numericValue] of dimensions) {
+                            if (
+                                originalValue === undefined ||
+                                originalValue === null ||
+                                originalValue === "" ||
+                                !Number.isFinite(numericValue) ||
+                                numericValue <= 0 ||
+                                !/^\d+(\.\d{1,2})?$/.test(String(originalValue))
+                            ) {
+                                throw new Error(
+                                    `Service ${serviceNumber}, Package ${packageNumber}: ${label} must be positive with up to 2 decimal places.`
+                                );
+                            }
+                        }
+
+                        if (
+                            item.grossWeightKg === undefined ||
+                            item.grossWeightKg === null ||
+                            item.grossWeightKg === "" ||
+                            !Number.isFinite(packageWeight) ||
+                            packageWeight <= 0 ||
+                            !/^\d+(\.\d{1,3})?$/.test(String(item.grossWeightKg))
+                        ) {
+                            throw new Error(
+                                `Service ${serviceNumber}, Package ${packageNumber}: Gross weight must be positive with up to 3 decimal places.`
+                            );
+                        }
+
+                        totalGrossWeight += quantity * packageWeight;
+
+                        totalVolume +=
+                            (lengthCm * widthCm * heightCm * quantity) / 1000000;
+
+                        return {
+                            packageType: item.packageType,
+                            quantity,
+                            lengthCm,
+                            widthCm,
+                            heightCm,
+                            grossWeightKg: packageWeight,
+                        };
+                    });
+
+                    if (cargoPackagesData.length > 0) {
+                        grossWeightKg = Number(totalGrossWeight.toFixed(3));
+                        volumeCbm = Number(totalVolume.toFixed(4));
+                    }
+                } else {
+                    // Backward compatibility for requests using legacy aggregate measurements.
+                    grossWeightKg = validMeasurement(
+                        service.grossWeightKg,
+                        `Service ${serviceNumber} gross weight`,
+                        3
+                    );
+
+                    volumeCbm = validMeasurement(
+                        service.volumeCbm,
+                        `Service ${serviceNumber} volume`,
+                        4
+                    );
+                }
 
                 if (service.serviceType === "AIR_FREIGHT") {
                     volumetricFactor = validMeasurement(
@@ -510,11 +642,17 @@ export async function POST(request) {
                     agentCompanyId,
                     carrierCompanyId,
                     grossWeightKg,
-volumeCbm,
-volumetricFactor,
-volumetricWeightKg,
-chargeableWeightKg,
-
+                    volumeCbm,
+                    volumetricFactor,
+                    volumetricWeightKg,
+                    chargeableWeightKg,
+                    ...(cargoPackagesData && cargoPackagesData.length > 0
+                        ? {
+                            cargoPackages: {
+                                create: cargoPackagesData,
+                            },
+                        }
+                        : {}),
                     origin: optionalText(
                         service.origin,
                         `Service ${serviceNumber} origin`,
@@ -704,6 +842,11 @@ chargeableWeightKg,
                             },
                         },
                         statusHistory: true,
+                        cargoPackages: {
+                            orderBy: {
+                                createdAt: "asc",
+                            },
+                        },
                     },
                 },
             },

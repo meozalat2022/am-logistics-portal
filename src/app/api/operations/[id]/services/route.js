@@ -3,6 +3,10 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import {
+  prepareCargoPackages,
+  persistCargoPackages,
+} from "@/lib/cargoPackages";
 
 // Do not add force-dynamic here.
 // The project uses Next.js cacheComponents.
@@ -248,11 +252,36 @@ export async function POST(request, { params }) {
         }
       }
 
-      const supportsCargoMeasurements = [
+
+
+      
+
+
+      
+             const supportsCargoMeasurements = [
         "FCL",
         "LCL",
         "AIR_FREIGHT",
       ].includes(body.serviceType);
+
+      let preparedCargo = null;
+
+      if (Object.hasOwn(body, "packages")) {
+        if (supportsCargoMeasurements) {
+          preparedCargo = prepareCargoPackages({
+            serviceType: body.serviceType,
+            packages: body.packages,
+            volumetricFactor: body.volumetricFactor,
+          });
+        } else if (
+          !Array.isArray(body.packages) ||
+          body.packages.length > 0
+        ) {
+          throw new Error(
+            "Cargo packages are not supported for this service type."
+          );
+        }
+      }
 
       const grossWeightKg = supportsCargoMeasurements
         ? validMeasurement(body.grossWeightKg, "Gross weight", 3)
@@ -330,11 +359,21 @@ export async function POST(request, { params }) {
         ),
         etd,
         eta,
-        grossWeightKg,
-        volumeCbm,
-        volumetricFactor,
-        volumetricWeightKg,
-        chargeableWeightKg,
+               grossWeightKg: preparedCargo
+          ? preparedCargo.totals.grossWeightKg
+          : grossWeightKg,
+        volumeCbm: preparedCargo
+          ? preparedCargo.totals.volumeCbm
+          : volumeCbm,
+        volumetricFactor: preparedCargo
+          ? preparedCargo.totals.volumetricFactor
+          : volumetricFactor,
+        volumetricWeightKg: preparedCargo
+          ? preparedCargo.totals.volumetricWeightKg
+          : volumetricWeightKg,
+        chargeableWeightKg: preparedCargo
+          ? preparedCargo.totals.chargeableWeightKg
+          : chargeableWeightKg,
         revenue: validAmount(body.revenue, "Revenue"),
         cost: validAmount(body.cost, "Cost"),
         currency,
@@ -354,6 +393,14 @@ export async function POST(request, { params }) {
             changedById: session.user.id,
           },
         });
+
+                if (preparedCargo) {
+          await persistCargoPackages(
+            tx,
+            created.id,
+            preparedCargo
+          );
+        }
 
         return tx.operationService.findUnique({
           where: { id: created.id },

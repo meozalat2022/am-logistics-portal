@@ -3,6 +3,11 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import {
+  prepareCargoPackages,
+  persistCargoPackages,
+  clearCargoPackages,
+} from "@/lib/cargoPackages";
 
 const allowedRoles = [
   "SUPER_ADMIN",
@@ -193,6 +198,9 @@ export async function PATCH(request, { params }) {
 
     const data = {};
 
+    let preparedCargo = null;
+let clearCargo = false;
+
     try {
       if (Object.hasOwn(body, "serviceType")) {
         if (!validServiceTypes.includes(body.serviceType)) {
@@ -326,93 +334,134 @@ export async function PATCH(request, { params }) {
         data.cost = validAmount(body.cost, "Cost");
       }
 
-      const effectiveServiceType = Object.hasOwn(body, "serviceType")
-        ? body.serviceType
-        : existing.serviceType;
+     const effectiveServiceType = Object.hasOwn(body, "serviceType")
+  ? body.serviceType
+  : existing.serviceType;
 
-      const supportsCargoMeasurements = [
-        "FCL",
-        "LCL",
-        "AIR_FREIGHT",
-      ].includes(effectiveServiceType);
+const supportsCargoMeasurements = [
+  "FCL",
+  "LCL",
+  "AIR_FREIGHT",
+].includes(effectiveServiceType);
 
-      const measurementFields = [
-        "grossWeightKg",
-        "volumeCbm",
-        "volumetricFactor",
-      ];
 
-      const measurementsChanged =
-        measurementFields.some((field) => Object.hasOwn(body, field)) ||
-        Object.hasOwn(body, "serviceType");
 
-      if (measurementsChanged) {
-        if (!supportsCargoMeasurements) {
-          data.grossWeightKg = null;
-          data.volumeCbm = null;
-          data.volumetricFactor = null;
-          data.volumetricWeightKg = null;
-          data.chargeableWeightKg = null;
-        } else {
-          const grossWeightKg = validMeasurement(
-            Object.hasOwn(body, "grossWeightKg")
-              ? body.grossWeightKg
-              : existing.grossWeightKg,
-            "Gross weight",
-            3
-          );
+if (Object.hasOwn(body, "packages")) {
+  if (supportsCargoMeasurements) {
+    preparedCargo = prepareCargoPackages({
+      serviceType: effectiveServiceType,
+      packages: body.packages,
+      volumetricFactor:
+        body.volumetricFactor ??
+        existing.volumetricFactor ??
+        167,
+    });
+  } else {
+    if (
+      !Array.isArray(body.packages) ||
+      body.packages.length > 0
+    ) {
+      throw new Error(
+        "Cargo packages are not supported for this service type."
+      );
+    }
 
-          const volumeCbm = validMeasurement(
-            Object.hasOwn(body, "volumeCbm")
-              ? body.volumeCbm
-              : existing.volumeCbm,
-            "Volume",
-            4
-          );
+    clearCargo = true;
+  }
+}
 
-          data.grossWeightKg = grossWeightKg;
-          data.volumeCbm = volumeCbm;
+// Remove existing cargo package records when changing
+// from a cargo service type to a non-cargo service type.
+if (
+  !supportsCargoMeasurements &&
+  ["FCL", "LCL", "AIR_FREIGHT"].includes(existing.serviceType)
+) {
+  clearCargo = true;
+}
 
-          if (effectiveServiceType === "AIR_FREIGHT") {
-            const volumetricFactor = validMeasurement(
-              Object.hasOwn(body, "volumetricFactor")
-                ? body.volumetricFactor
-                : existing.volumetricFactor ?? 167,
-              "Volumetric factor",
-              2
-            );
+const measurementFields = [
+  "grossWeightKg",
+  "volumeCbm",
+  "volumetricFactor",
+];
 
-            if (volumetricFactor === null || volumetricFactor <= 0) {
-              throw new Error(
-                "Volumetric factor must be greater than zero."
-              );
-            }
+const measurementsChanged =
+  measurementFields.some((field) => Object.hasOwn(body, field)) ||
+  Object.hasOwn(body, "serviceType");
 
-            const volumetricWeightKg =
-              volumeCbm !== null
-                ? Number((volumeCbm * volumetricFactor).toFixed(3))
-                : null;
+if (preparedCargo) {
+  data.grossWeightKg = preparedCargo.totals.grossWeightKg;
+  data.volumeCbm = preparedCargo.totals.volumeCbm;
+  data.volumetricFactor = preparedCargo.totals.volumetricFactor;
+  data.volumetricWeightKg = preparedCargo.totals.volumetricWeightKg;
+  data.chargeableWeightKg = preparedCargo.totals.chargeableWeightKg;
+} else if (measurementsChanged) {
+  if (!supportsCargoMeasurements) {
+    data.grossWeightKg = null;
+    data.volumeCbm = null;
+    data.volumetricFactor = null;
+    data.volumetricWeightKg = null;
+    data.chargeableWeightKg = null;
+  } else {
+    const grossWeightKg = validMeasurement(
+      Object.hasOwn(body, "grossWeightKg")
+        ? body.grossWeightKg
+        : existing.grossWeightKg,
+      "Gross weight",
+      3
+    );
 
-            const chargeableWeightKg =
-              grossWeightKg !== null || volumetricWeightKg !== null
-                ? Number(
-                  Math.max(
-                    grossWeightKg || 0,
-                    volumetricWeightKg || 0
-                  ).toFixed(3)
-                )
-                : null;
+    const volumeCbm = validMeasurement(
+      Object.hasOwn(body, "volumeCbm")
+        ? body.volumeCbm
+        : existing.volumeCbm,
+      "Volume",
+      4
+    );
 
-            data.volumetricFactor = volumetricFactor;
-            data.volumetricWeightKg = volumetricWeightKg;
-            data.chargeableWeightKg = chargeableWeightKg;
-          } else {
-            data.volumetricFactor = null;
-            data.volumetricWeightKg = null;
-            data.chargeableWeightKg = null;
-          }
-        }
+    data.grossWeightKg = grossWeightKg;
+    data.volumeCbm = volumeCbm;
+
+    if (effectiveServiceType === "AIR_FREIGHT") {
+      const volumetricFactor = validMeasurement(
+        Object.hasOwn(body, "volumetricFactor")
+          ? body.volumetricFactor
+          : existing.volumetricFactor ?? 167,
+        "Volumetric factor",
+        2
+      );
+
+      if (volumetricFactor === null || volumetricFactor <= 0) {
+        throw new Error(
+          "Volumetric factor must be greater than zero."
+        );
       }
+
+      const volumetricWeightKg =
+        volumeCbm !== null
+          ? Number((volumeCbm * volumetricFactor).toFixed(3))
+          : null;
+
+      const chargeableWeightKg =
+        grossWeightKg !== null || volumetricWeightKg !== null
+          ? Number(
+              Math.max(
+                grossWeightKg || 0,
+                volumetricWeightKg || 0
+              ).toFixed(3)
+            )
+          : null;
+
+      data.volumetricFactor = volumetricFactor;
+      data.volumetricWeightKg = volumetricWeightKg;
+      data.chargeableWeightKg = chargeableWeightKg;
+    } else {
+      data.volumetricFactor = null;
+      data.volumetricWeightKg = null;
+      data.chargeableWeightKg = null;
+    }
+  }
+}
 
       if (Object.hasOwn(body, "currency")) {
         if (
@@ -442,7 +491,12 @@ export async function PATCH(request, { params }) {
       Object.hasOwn(body, "status") &&
       body.status !== existing.status;
 
-    if (Object.keys(data).length === 0 && !statusChanged) {
+    if (
+  Object.keys(data).length === 0 &&
+  !statusChanged &&
+  !preparedCargo &&
+  !clearCargo
+) {
       return NextResponse.json(
         { error: "No valid fields were provided for updating." },
         { status: 400 }
@@ -466,6 +520,8 @@ export async function PATCH(request, { params }) {
       }
     }
 
+
+
     const result = await prisma.$transaction(async (tx) => {
       const updatedService = await tx.operationService.update({
         where: { id: serviceId },
@@ -485,7 +541,42 @@ export async function PATCH(request, { params }) {
           },
         });
       }
+const result = await prisma.$transaction(
+  async (tx) => {
+    await tx.operationService.update({
+      where: { id: serviceId },
+      data: updateData,
+    });
 
+    if (statusChanged) {
+      await tx.serviceStatusHistory.create({
+        data: {
+          serviceId,
+          oldStatus: existingService.status,
+          newStatus: updateData.status,
+          changedById: session.user.id,
+        },
+      });
+    }
+
+    if (preparedCargo) {
+      await persistCargoPackages(tx, serviceId, preparedCargo);
+    } else if (clearCargo) {
+      await clearCargoPackages(tx, serviceId);
+    }
+
+    return tx.operationService.findUnique({
+      where: { id: serviceId },
+      include: {
+        // Keep the same include object from your current code here.
+      },
+    });
+  },
+  {
+    maxWait: 10000,
+    timeout: 15000,
+  }
+);
 
       return tx.operationService.findUnique({
         where: { id: serviceId },

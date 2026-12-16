@@ -277,40 +277,51 @@ export default function OperationManagement({ operation }) {
     });
   }
 
-  async function saveService(event) {
-    event.preventDefault();
-    clearMessages();
-    setSaving(true);
 
-    try {
-      const payload = servicePayload(serviceForm);
 
-      if (addingService) {
-        await request(`/api/operations/${operation.id}/services`, {
-          method: "POST",
+async function saveService(event, cargoPackages = []) {
+  event.preventDefault();
+  clearMessages();
+  setSaving(true);
+
+  try {
+    const payload = {
+      ...servicePayload(serviceForm),
+      packages: cargoPackages,
+      volumetricFactor:
+        serviceForm.serviceType === "AIR_FREIGHT"
+          ? Number(serviceForm.volumetricFactor || 167)
+          : null,
+    };
+
+    if (addingService) {
+      await request(`/api/operations/${operation.id}/services`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+    } else {
+      await request(
+        `/api/operations/${operation.id}/services/${editingServiceId}`,
+        {
+          method: "PATCH",
           body: JSON.stringify(payload),
-        });
-      } else {
-        await request(
-          `/api/operations/${operation.id}/services/${editingServiceId}`,
-          {
-            method: "PATCH",
-            body: JSON.stringify(payload),
-          }
-        );
-      }
-
-      setEditingServiceId(null);
-      setAddingService(false);
-      setServiceForm(emptyService);
-      setMessage("Service saved successfully.");
-      router.refresh();
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setSaving(false);
+        }
+      );
     }
+
+    setEditingServiceId(null);
+    setAddingService(false);
+    setServiceForm(emptyService);
+    setMessage("Service and cargo details saved successfully.");
+    router.refresh();
+  } catch (err) {
+    setError(err.message);
+  } finally {
+    setSaving(false);
   }
+}
+
+
 
   async function updateStatus(event) {
     event.preventDefault();
@@ -617,6 +628,8 @@ export default function OperationManagement({ operation }) {
             loadingAgents={loadingAgents}
             carriers={carriers}
             loadingCarriers={loadingCarriers}
+            operationId={operation.id}
+            serviceId={null}
             onChange={updateServiceField}
             onSubmit={saveService}
             onCancel={() => setAddingService(false)}
@@ -698,65 +711,7 @@ export default function OperationManagement({ operation }) {
                 </div>
               </div>
 
-              {["FCL", "LCL", "AIR_FREIGHT"].includes(service.serviceType) && (
-                <div className="mt-4 rounded-lg border border-blue-100 bg-blue-50/50 p-4">
-                  <h4 className="mb-3 text-sm font-semibold text-[#062F5B]">
-                    Cargo Measurements
-                  </h4>
-
-                  <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
-                    <div>
-                      <p className="text-xs text-gray-500">Gross Weight</p>
-                      <p className="mt-1 text-sm font-semibold text-gray-800">
-                        {service.grossWeightKg != null
-                          ? `${Number(service.grossWeightKg).toLocaleString()} KG`
-                          : "—"}
-                      </p>
-                    </div>
-
-                    <div>
-                      <p className="text-xs text-gray-500">Volume</p>
-                      <p className="mt-1 text-sm font-semibold text-gray-800">
-                        {service.volumeCbm != null
-                          ? `${Number(service.volumeCbm).toLocaleString()} CBM`
-                          : "—"}
-                      </p>
-                    </div>
-
-                    {service.serviceType === "AIR_FREIGHT" && (
-                      <>
-                        <div>
-                          <p className="text-xs text-gray-500">Volumetric Factor</p>
-                          <p className="mt-1 text-sm font-semibold text-gray-800">
-                            {service.volumetricFactor != null
-                              ? `${Number(service.volumetricFactor)} KG/CBM`
-                              : "—"}
-                          </p>
-                        </div>
-
-                        <div>
-                          <p className="text-xs text-gray-500">Volumetric Weight</p>
-                          <p className="mt-1 text-sm font-semibold text-gray-800">
-                            {service.volumetricWeightKg != null
-                              ? `${Number(service.volumetricWeightKg).toFixed(3)} KG`
-                              : "—"}
-                          </p>
-                        </div>
-
-                        <div>
-                          <p className="text-xs text-gray-500">Chargeable Weight</p>
-                          <p className="mt-1 text-sm font-bold text-[#062F5B]">
-                            {service.chargeableWeightKg != null
-                              ? `${Number(service.chargeableWeightKg).toFixed(3)} KG`
-                              : "—"}
-                          </p>
-                        </div>
-                      </>
-                    )}
-                  </div>
-                </div>
-              )}
-
+           
 
               {recordingInteractionId === service.id && (
                 <form
@@ -822,6 +777,8 @@ export default function OperationManagement({ operation }) {
                   loadingAgents={loadingAgents}
                   carriers={carriers}
                   loadingCarriers={loadingCarriers}
+                  operationId={operation.id}
+                  serviceId={service.id}
                   onChange={updateServiceField}
                   onSubmit={saveService}
                   onCancel={() => setEditingServiceId(null)}
@@ -928,6 +885,7 @@ export default function OperationManagement({ operation }) {
   );
 }
 
+
 function ServiceEditor({
   title,
   form,
@@ -944,13 +902,35 @@ function ServiceEditor({
   inputClass,
   labelClass,
   buttonClass,
+  operationId,
+  serviceId,
 }) {
+  const [agentSelection, setAgentSelection] = useState(
+    form.agentCompanyId || (form.agent ? "OTHER" : "")
+  );
 
-  const agentSelection =
-    form.agentCompanyId || (form.agent ? "OTHER" : "");
+  const [carrierSelection, setCarrierSelection] = useState(
+    form.carrierCompanyId || (form.carrier ? "OTHER" : "")
+  );
 
-  const carrierSelection =
-    form.carrierCompanyId || (form.carrier ? "OTHER" : "");
+  const [packages, setPackages] = useState([
+    {
+      packageType: "CARTON",
+      quantity: "1",
+      lengthCm: "",
+      widthCm: "",
+      heightCm: "",
+      grossWeightKg: "",
+    },
+  ]);
+
+  const [loadingPackages, setLoadingPackages] = useState(false);
+  const [packageError, setPackageError] = useState("");
+
+  const cargoService = ["FCL", "LCL", "AIR_FREIGHT"].includes(
+    form.serviceType
+  );
+
   const transportRequired = [
     "FCL",
     "LCL",
@@ -958,9 +938,180 @@ function ServiceEditor({
     "LAND_TRANSPORTATION",
   ].includes(form.serviceType);
 
+  useEffect(() => {
+    if (!serviceId || !cargoService) return;
+
+    let cancelled = false;
+
+    async function loadPackages() {
+      setLoadingPackages(true);
+      setPackageError("");
+
+      try {
+        const response = await fetch(
+          `/api/operations/${operationId}/services/${serviceId}/cargo-packages`
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || "Unable to load cargo packages.");
+        }
+
+        if (!cancelled) {
+          const existingPackages = data.packages || data.cargoPackages || [];
+
+          setPackages(
+            existingPackages.length
+              ? existingPackages.map((item) => ({
+                packageType: item.packageType || "CARTON",
+                quantity: String(item.quantity ?? 1),
+                lengthCm: String(item.lengthCm ?? ""),
+                widthCm: String(item.widthCm ?? ""),
+                heightCm: String(item.heightCm ?? ""),
+                grossWeightKg: String(item.grossWeightKg ?? ""),
+              }))
+              : [
+                {
+                  packageType: "CARTON",
+                  quantity: "1",
+                  lengthCm: "",
+                  widthCm: "",
+                  heightCm: "",
+                  grossWeightKg: "",
+                },
+              ]
+          );
+        }
+      } catch (err) {
+        if (!cancelled) setPackageError(err.message);
+      } finally {
+        if (!cancelled) setLoadingPackages(false);
+      }
+    }
+
+    loadPackages();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [operationId, serviceId, cargoService]);
+
+  function updatePackage(index, field, value) {
+    setPackages((current) =>
+      current.map((item, i) =>
+        i === index ? { ...item, [field]: value } : item
+      )
+    );
+  }
+
+  function addPackage() {
+    setPackages((current) => [
+      ...current,
+      {
+        packageType: "CARTON",
+        quantity: "1",
+        lengthCm: "",
+        widthCm: "",
+        heightCm: "",
+        grossWeightKg: "",
+      },
+    ]);
+  }
+
+  function removePackage(index) {
+    setPackages((current) => current.filter((_, i) => i !== index));
+  }
+
+  const totals = packages.reduce(
+    (result, item) => {
+      const quantity = Number(item.quantity) || 0;
+      const length = Number(item.lengthCm) || 0;
+      const width = Number(item.widthCm) || 0;
+      const height = Number(item.heightCm) || 0;
+      const weight = Number(item.grossWeightKg) || 0;
+
+      result.count += quantity;
+      result.weight += quantity * weight;
+      result.volume +=
+        (length * width * height * quantity) / 1000000;
+
+      return result;
+    },
+    { count: 0, weight: 0, volume: 0 }
+  );
+
+  const volumetricFactor =
+    form.serviceType === "AIR_FREIGHT"
+      ? Number(form.volumetricFactor || 167)
+      : 0;
+
+  const volumetricWeight =
+    totals.volume * volumetricFactor;
+
+  const chargeableWeight = Math.max(
+    totals.weight,
+    volumetricWeight
+  );
+
+  function handleSubmit(event) {
+    event.preventDefault();
+
+    if (cargoService) {
+      for (const item of packages) {
+        if (
+          !Number.isInteger(Number(item.quantity)) ||
+          Number(item.quantity) <= 0
+        ) {
+          setPackageError("Each package line must have a positive whole-number quantity.");
+          return;
+        }
+
+        if (
+          !Number(item.lengthCm) ||
+          !Number(item.widthCm) ||
+          !Number(item.heightCm) ||
+          !Number(item.grossWeightKg) ||
+          Number(item.lengthCm) <= 0 ||
+          Number(item.widthCm) <= 0 ||
+          Number(item.heightCm) <= 0 ||
+          Number(item.grossWeightKg) <= 0
+        ) {
+          setPackageError(
+            "Enter positive dimensions and gross weight for every package line."
+          );
+          return;
+        }
+      }
+
+      if (
+        form.serviceType === "AIR_FREIGHT" &&
+        (!volumetricFactor || volumetricFactor <= 0)
+      ) {
+        setPackageError("Enter a valid Air Freight volumetric factor.");
+        return;
+      }
+    }
+
+    setPackageError("");
+
+    const cleanPackages = cargoService
+      ? packages.map((item) => ({
+        packageType: item.packageType,
+        quantity: Number(item.quantity),
+        lengthCm: Number(item.lengthCm),
+        widthCm: Number(item.widthCm),
+        heightCm: Number(item.heightCm),
+        grossWeightKg: Number(item.grossWeightKg),
+      }))
+      : [];
+
+    onSubmit(event, cleanPackages);
+  }
+
   return (
     <form
-      onSubmit={onSubmit}
+      onSubmit={handleSubmit}
       className="mt-5 space-y-4 rounded-lg bg-gray-50 p-4"
     >
       <h4 className="font-semibold text-[#062F5B]">{title}</h4>
@@ -1034,13 +1185,14 @@ function ServiceEditor({
               </label>
             ))}
 
-                      <label className={labelClass}>
+            <label className={labelClass}>
               Agent
               <select
                 className={inputClass}
                 value={agentSelection}
                 onChange={(e) => {
                   const value = e.target.value;
+                  setAgentSelection(value);
 
                   if (value === "OTHER") {
                     onChange("agentCompanyId", "");
@@ -1083,6 +1235,7 @@ function ServiceEditor({
                 value={carrierSelection}
                 onChange={(e) => {
                   const value = e.target.value;
+                  setCarrierSelection(value);
 
                   if (value === "OTHER") {
                     onChange("carrierCompanyId", "");
@@ -1118,7 +1271,7 @@ function ServiceEditor({
               )}
             </label>
 
-            {["FCL"].includes(form.serviceType) && (
+            {form.serviceType === "FCL" && (
               <label className={labelClass}>
                 Container Number
                 <input
@@ -1153,74 +1306,242 @@ function ServiceEditor({
           </>
         )}
 
-
-                {["FCL", "LCL", "AIR_FREIGHT"].includes(form.serviceType) && (
+        {cargoService && (
           <div className="sm:col-span-2 lg:col-span-3 rounded-lg border border-blue-100 bg-blue-50/50 p-4">
-            <h5 className="mb-3 text-sm font-semibold text-[#062F5B]">
-              Cargo Measurements
-            </h5>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h5 className="text-sm font-semibold text-[#062F5B]">
+                  Cargo Packing Details
+                </h5>
+                <p className="mt-1 text-xs text-gray-500">
+                  Enter each package type and its dimensions and weight per package.
+                </p>
+              </div>
 
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <label className={labelClass}>
-                Gross Weight (KG)
-                <input
-                  type="number"
-                  min="0"
-                  step="0.001"
-                  className={inputClass}
-                  value={form.grossWeightKg}
-                  onChange={(e) =>
-                    onChange("grossWeightKg", e.target.value)
-                  }
-                />
-              </label>
+              <button
+                type="button"
+                onClick={addPackage}
+                className="rounded-lg border border-blue-300 bg-white px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-50"
+              >
+                + Add Packing Line
+              </button>
+            </div>
 
-              <label className={labelClass}>
-                Volume (CBM)
-                <input
-                  type="number"
-                  min="0"
-                  step="0.0001"
-                  className={inputClass}
-                  value={form.volumeCbm}
-                  onChange={(e) =>
-                    onChange("volumeCbm", e.target.value)
-                  }
-                />
-              </label>
+            {loadingPackages && (
+              <p className="mt-3 text-sm text-gray-500">
+                Loading existing cargo packages...
+              </p>
+            )}
+
+            {packageError && (
+              <p className="mt-3 text-sm text-red-600">
+                {packageError}
+              </p>
+            )}
+
+            <div className="mt-4 space-y-4">
+              {packages.map((item, index) => (
+                <div
+                  key={index}
+                  className="rounded-lg border border-gray-200 bg-white p-4"
+                >
+                  <div className="mb-3 flex items-center justify-between">
+                    <h6 className="text-sm font-semibold text-gray-800">
+                      Packing Line {index + 1}
+                    </h6>
+
+                    <button
+                      type="button"
+                      onClick={() => removePackage(index)}
+                      disabled={packages.length === 1}
+                      className="text-sm font-medium text-red-600 hover:text-red-800 disabled:opacity-40"
+                    >
+                      Remove
+                    </button>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <label className={labelClass}>
+                      Package Type
+                      <select
+                        className={inputClass}
+                        value={item.packageType}
+                        onChange={(e) =>
+                          updatePackage(index, "packageType", e.target.value)
+                        }
+                      >
+                        <option value="CARTON">Carton</option>
+                        <option value="PALLET">Pallet</option>
+                        <option value="CRATE">Crate</option>
+                        <option value="DRUM">Drum</option>
+                        <option value="OTHER">Other</option>
+                      </select>
+                    </label>
+
+                    <label className={labelClass}>
+                      Quantity
+                      <input
+                        type="number"
+                        min="1"
+                        step="1"
+                        className={inputClass}
+                        value={item.quantity}
+                        onChange={(e) =>
+                          updatePackage(index, "quantity", e.target.value)
+                        }
+                      />
+                    </label>
+
+                    <label className={labelClass}>
+                      Length (CM)
+                      <input
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        className={inputClass}
+                        value={item.lengthCm}
+                        onChange={(e) =>
+                          updatePackage(index, "lengthCm", e.target.value)
+                        }
+                      />
+                    </label>
+
+                    <label className={labelClass}>
+                      Width (CM)
+                      <input
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        className={inputClass}
+                        value={item.widthCm}
+                        onChange={(e) =>
+                          updatePackage(index, "widthCm", e.target.value)
+                        }
+                      />
+                    </label>
+
+                    <label className={labelClass}>
+                      Height (CM)
+                      <input
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        className={inputClass}
+                        value={item.heightCm}
+                        onChange={(e) =>
+                          updatePackage(index, "heightCm", e.target.value)
+                        }
+                      />
+                    </label>
+
+                    <label className={labelClass}>
+                      Gross Weight per Package (KG)
+                      <input
+                        type="number"
+                        min="0.001"
+                        step="0.001"
+                        className={inputClass}
+                        value={item.grossWeightKg}
+                        onChange={(e) =>
+                          updatePackage(index, "grossWeightKg", e.target.value)
+                        }
+                      />
+                    </label>
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-2 gap-3 rounded-md bg-gray-50 p-3 text-sm sm:grid-cols-3">
+                    <div>
+                      <p className="text-xs text-gray-500">Line Packages</p>
+                      <p className="font-semibold">
+                        {Number(item.quantity) || 0}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-gray-500">Line Gross Weight</p>
+                      <p className="font-semibold">
+                        {(
+                          (Number(item.quantity) || 0) *
+                          (Number(item.grossWeightKg) || 0)
+                        ).toFixed(3)}{" "}
+                        KG
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-gray-500">Line Volume</p>
+                      <p className="font-semibold">
+                        {(
+                          ((Number(item.lengthCm) || 0) *
+                            (Number(item.widthCm) || 0) *
+                            (Number(item.heightCm) || 0) *
+                            (Number(item.quantity) || 0)) /
+                          1000000
+                        ).toFixed(4)}{" "}
+                        CBM
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-4 rounded-lg border border-blue-200 bg-white p-4">
+              <h6 className="font-semibold text-[#062F5B]">
+                Cargo Totals
+              </h6>
+
+              <div className="mt-3 grid gap-4 sm:grid-cols-3">
+                <div>
+                  <p className="text-xs text-gray-500">Total Packages</p>
+                  <p className="text-lg font-bold text-gray-900">
+                    {totals.count}
+                  </p>
+                </div>
+
+                <div>
+                  <p className="text-xs text-gray-500">Total Gross Weight</p>
+                  <p className="text-lg font-bold text-gray-900">
+                    {totals.weight.toFixed(3)} KG
+                  </p>
+                </div>
+
+                <div>
+                  <p className="text-xs text-gray-500">Total Volume</p>
+                  <p className="text-lg font-bold text-gray-900">
+                    {totals.volume.toFixed(4)} CBM
+                  </p>
+                </div>
+              </div>
 
               {form.serviceType === "AIR_FREIGHT" && (
                 <>
-                  <label className={labelClass}>
-                    Volumetric Factor (KG/CBM)
-                    <input
-                      type="number"
-                      min="0.01"
-                      step="0.01"
-                      className={inputClass}
-                      value={form.volumetricFactor}
-                      onChange={(e) =>
-                        onChange("volumetricFactor", e.target.value)
-                      }
-                    />
-                  </label>
+                  <div className="mt-4 grid gap-4 sm:grid-cols-3">
+                    <label className={labelClass}>
+                      Volumetric Factor (KG/CBM)
+                      <input
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        className={inputClass}
+                        value={form.volumetricFactor || "167"}
+                        onChange={(e) =>
+                          onChange("volumetricFactor", e.target.value)
+                        }
+                      />
+                    </label>
 
-                  <div>
-                    <p className={labelClass}>Volumetric Weight</p>
-                    <p className="mt-2 text-sm font-semibold text-gray-800">
-                      {form.volumetricWeightKg
-                        ? `${Number(form.volumetricWeightKg).toFixed(3)} KG`
-                        : "—"}
-                    </p>
-                  </div>
+                    <div>
+                      <p className={labelClass}>Volumetric Weight</p>
+                      <p className="mt-2 font-semibold text-gray-900">
+                        {volumetricWeight.toFixed(3)} KG
+                      </p>
+                    </div>
 
-                  <div>
-                    <p className={labelClass}>Chargeable Weight</p>
-                    <p className="mt-2 text-sm font-bold text-[#062F5B]">
-                      {form.chargeableWeightKg
-                        ? `${Number(form.chargeableWeightKg).toFixed(3)} KG`
-                        : "—"}
-                    </p>
+                    <div>
+                      <p className={labelClass}>Chargeable Weight</p>
+                      <p className="mt-2 text-lg font-bold text-[#062F5B]">
+                        {chargeableWeight.toFixed(3)} KG
+                      </p>
+                    </div>
                   </div>
                 </>
               )}
@@ -1264,9 +1585,13 @@ function ServiceEditor({
       </label>
 
       <div className="flex flex-wrap gap-2">
-        <button disabled={saving} className={buttonClass}>
+        <button
+          disabled={saving || loadingPackages}
+          className={buttonClass}
+        >
           {saving ? "Saving..." : "Save Service"}
         </button>
+
         <button
           type="button"
           className="rounded-lg border border-gray-300 px-4 py-2 text-sm"
@@ -1279,3 +1604,356 @@ function ServiceEditor({
     </form>
   );
 }
+
+
+// function ServiceEditor({
+//   title,
+//   form,
+//   users,
+//   loadingUsers,
+//   agents,
+//   loadingAgents,
+//   carriers,
+//   loadingCarriers,
+//   onChange,
+//   onSubmit,
+//   onCancel,
+//   saving,
+//   inputClass,
+//   labelClass,
+//   buttonClass,
+// }) {
+
+//   const agentSelection =
+//     form.agentCompanyId || (form.agent ? "OTHER" : "");
+
+//   const carrierSelection =
+//     form.carrierCompanyId || (form.carrier ? "OTHER" : "");
+//   const transportRequired = [
+//     "FCL",
+//     "LCL",
+//     "AIR_FREIGHT",
+//     "LAND_TRANSPORTATION",
+//   ].includes(form.serviceType);
+
+//   return (
+//     <form
+//       onSubmit={onSubmit}
+//       className="mt-5 space-y-4 rounded-lg bg-gray-50 p-4"
+//     >
+//       <h4 className="font-semibold text-[#062F5B]">{title}</h4>
+
+//       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+//         <label className={labelClass}>
+//           Service Type
+//           <select
+//             className={inputClass}
+//             value={form.serviceType}
+//             onChange={(e) => onChange("serviceType", e.target.value)}
+//           >
+//             {serviceTypes.map(([value, label]) => (
+//               <option key={value} value={value}>
+//                 {label}
+//               </option>
+//             ))}
+//           </select>
+//         </label>
+
+//         <label className={labelClass}>
+//           Assigned Employee
+//           <select
+//             className={inputClass}
+//             value={form.assignedToId}
+//             onChange={(e) => onChange("assignedToId", e.target.value)}
+//           >
+//             <option value="">Unassigned</option>
+//             {users.map((user) => (
+//               <option key={user.id} value={user.id}>
+//                 {user.name}
+//               </option>
+//             ))}
+//           </select>
+//           {loadingUsers && (
+//             <span className="mt-1 block text-xs text-gray-500">
+//               Loading employees...
+//             </span>
+//           )}
+//         </label>
+
+//         <label className={labelClass}>
+//           Currency
+//           <select
+//             className={inputClass}
+//             value={form.currency}
+//             onChange={(e) => onChange("currency", e.target.value)}
+//           >
+//             {currencies.map((currency) => (
+//               <option key={currency} value={currency}>
+//                 {currency}
+//               </option>
+//             ))}
+//           </select>
+//         </label>
+
+//         {transportRequired && (
+//           <>
+//             {[
+//               ["origin", "Origin"],
+//               ["destination", "Destination"],
+//               ["bookingNumber", "Booking Number"],
+//             ].map(([field, label]) => (
+//               <label key={field} className={labelClass}>
+//                 {label}
+//                 <input
+//                   className={inputClass}
+//                   value={form[field]}
+//                   onChange={(e) => onChange(field, e.target.value)}
+//                 />
+//               </label>
+//             ))}
+
+//                       <label className={labelClass}>
+//               Agent
+//               <select
+//                 className={inputClass}
+//                 value={agentSelection}
+//                 onChange={(e) => {
+//                   const value = e.target.value;
+
+//                   if (value === "OTHER") {
+//                     onChange("agentCompanyId", "");
+//                   } else {
+//                     onChange("agentCompanyId", value);
+//                     onChange("agent", "");
+//                   }
+//                 }}
+//               >
+//                 <option value="">No Agent selected</option>
+//                 {agents.map((agent) => (
+//                   <option key={agent.id} value={agent.id}>
+//                     {agent.companyCode} — {agent.companyName}
+//                   </option>
+//                 ))}
+//                 <option value="OTHER">Other / Not Listed</option>
+//               </select>
+
+//               {agentSelection === "OTHER" && (
+//                 <input
+//                   className={inputClass}
+//                   value={form.agent}
+//                   maxLength={255}
+//                   onChange={(e) => onChange("agent", e.target.value)}
+//                   placeholder="Enter Agent company name"
+//                 />
+//               )}
+
+//               {loadingAgents && (
+//                 <span className="mt-1 block text-xs text-gray-500">
+//                   Loading registered Agents...
+//                 </span>
+//               )}
+//             </label>
+
+//             <label className={labelClass}>
+//               Carrier
+//               <select
+//                 className={inputClass}
+//                 value={carrierSelection}
+//                 onChange={(e) => {
+//                   const value = e.target.value;
+
+//                   if (value === "OTHER") {
+//                     onChange("carrierCompanyId", "");
+//                   } else {
+//                     onChange("carrierCompanyId", value);
+//                     onChange("carrier", "");
+//                   }
+//                 }}
+//               >
+//                 <option value="">No Carrier selected</option>
+//                 {carriers.map((carrier) => (
+//                   <option key={carrier.id} value={carrier.id}>
+//                     {carrier.companyCode} — {carrier.companyName}
+//                   </option>
+//                 ))}
+//                 <option value="OTHER">Other / Not Listed</option>
+//               </select>
+
+//               {carrierSelection === "OTHER" && (
+//                 <input
+//                   className={inputClass}
+//                   value={form.carrier}
+//                   maxLength={255}
+//                   onChange={(e) => onChange("carrier", e.target.value)}
+//                   placeholder="Enter Carrier company name"
+//                 />
+//               )}
+
+//               {loadingCarriers && (
+//                 <span className="mt-1 block text-xs text-gray-500">
+//                   Loading registered Carriers...
+//                 </span>
+//               )}
+//             </label>
+
+//             {["FCL"].includes(form.serviceType) && (
+//               <label className={labelClass}>
+//                 Container Number
+//                 <input
+//                   className={inputClass}
+//                   value={form.containerNumber}
+//                   onChange={(e) =>
+//                     onChange("containerNumber", e.target.value)
+//                   }
+//                 />
+//               </label>
+//             )}
+
+//             <label className={labelClass}>
+//               ETD
+//               <input
+//                 type="date"
+//                 className={inputClass}
+//                 value={form.etd}
+//                 onChange={(e) => onChange("etd", e.target.value)}
+//               />
+//             </label>
+
+//             <label className={labelClass}>
+//               ETA
+//               <input
+//                 type="date"
+//                 className={inputClass}
+//                 value={form.eta}
+//                 onChange={(e) => onChange("eta", e.target.value)}
+//               />
+//             </label>
+//           </>
+//         )}
+
+
+//                 {["FCL", "LCL", "AIR_FREIGHT"].includes(form.serviceType) && (
+//           <div className="sm:col-span-2 lg:col-span-3 rounded-lg border border-blue-100 bg-blue-50/50 p-4">
+//             <h5 className="mb-3 text-sm font-semibold text-[#062F5B]">
+//               Cargo Measurements
+//             </h5>
+
+//             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+//               <label className={labelClass}>
+//                 Gross Weight (KG)
+//                 <input
+//                   type="number"
+//                   min="0"
+//                   step="0.001"
+//                   className={inputClass}
+//                   value={form.grossWeightKg}
+//                   onChange={(e) =>
+//                     onChange("grossWeightKg", e.target.value)
+//                   }
+//                 />
+//               </label>
+
+//               <label className={labelClass}>
+//                 Volume (CBM)
+//                 <input
+//                   type="number"
+//                   min="0"
+//                   step="0.0001"
+//                   className={inputClass}
+//                   value={form.volumeCbm}
+//                   onChange={(e) =>
+//                     onChange("volumeCbm", e.target.value)
+//                   }
+//                 />
+//               </label>
+
+//               {form.serviceType === "AIR_FREIGHT" && (
+//                 <>
+//                   <label className={labelClass}>
+//                     Volumetric Factor (KG/CBM)
+//                     <input
+//                       type="number"
+//                       min="0.01"
+//                       step="0.01"
+//                       className={inputClass}
+//                       value={form.volumetricFactor}
+//                       onChange={(e) =>
+//                         onChange("volumetricFactor", e.target.value)
+//                       }
+//                     />
+//                   </label>
+
+//                   <div>
+//                     <p className={labelClass}>Volumetric Weight</p>
+//                     <p className="mt-2 text-sm font-semibold text-gray-800">
+//                       {form.volumetricWeightKg
+//                         ? `${Number(form.volumetricWeightKg).toFixed(3)} KG`
+//                         : "—"}
+//                     </p>
+//                   </div>
+
+//                   <div>
+//                     <p className={labelClass}>Chargeable Weight</p>
+//                     <p className="mt-2 text-sm font-bold text-[#062F5B]">
+//                       {form.chargeableWeightKg
+//                         ? `${Number(form.chargeableWeightKg).toFixed(3)} KG`
+//                         : "—"}
+//                     </p>
+//                   </div>
+//                 </>
+//               )}
+//             </div>
+//           </div>
+//         )}
+
+//         <label className={labelClass}>
+//           Revenue
+//           <input
+//             type="number"
+//             min="0"
+//             step="0.01"
+//             className={inputClass}
+//             value={form.revenue}
+//             onChange={(e) => onChange("revenue", e.target.value)}
+//           />
+//         </label>
+
+//         <label className={labelClass}>
+//           Cost
+//           <input
+//             type="number"
+//             min="0"
+//             step="0.01"
+//             className={inputClass}
+//             value={form.cost}
+//             onChange={(e) => onChange("cost", e.target.value)}
+//           />
+//         </label>
+//       </div>
+
+//       <label className={labelClass}>
+//         Service Notes
+//         <textarea
+//           className={inputClass}
+//           rows={3}
+//           value={form.notes}
+//           onChange={(e) => onChange("notes", e.target.value)}
+//         />
+//       </label>
+
+//       <div className="flex flex-wrap gap-2">
+//         <button disabled={saving} className={buttonClass}>
+//           {saving ? "Saving..." : "Save Service"}
+//         </button>
+//         <button
+//           type="button"
+//           className="rounded-lg border border-gray-300 px-4 py-2 text-sm"
+//           onClick={onCancel}
+//           disabled={saving}
+//         >
+//           Cancel
+//         </button>
+//       </div>
+//     </form>
+//   );
+// }

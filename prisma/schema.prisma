@@ -259,6 +259,7 @@ model OperationService {
   carrierCompany    Company?               @relation("CarrierOperationServices", fields: [carrierCompanyId], references: [id])
   statusHistory     ServiceStatusHistory[]
   agentInteractions AgentInteraction[]
+  cargoPackages     CargoPackage[]
 
   @@index([agentCompanyId])
   @@index([carrierCompanyId])
@@ -269,6 +270,30 @@ model OperationService {
   @@index([etd])
   @@index([eta])
 }
+
+
+
+model CargoPackage {
+  id        String @id @default(cuid())
+  serviceId String
+
+  packageType String
+  quantity    Int
+
+  lengthCm Decimal @db.Decimal(10, 2)
+  widthCm  Decimal @db.Decimal(10, 2)
+  heightCm Decimal @db.Decimal(10, 2)
+
+  grossWeightKg Decimal @db.Decimal(12, 3)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+   service OperationService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@index([serviceId])
+}
+
 
 model ServiceStatusHistory {
   id          String        @id @default(cuid())

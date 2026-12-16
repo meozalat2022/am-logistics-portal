@@ -107,8 +107,8 @@ export default function OperationsClient() {
   }, [fetchOperations]);
 
   return (
-<div className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-[#062F5B]">
             Operations
@@ -119,12 +119,12 @@ export default function OperationsClient() {
         </div>
 
         <Link
-  href="/operations/new"
-  className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#F97808] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#e66d05]"
->
-  <Plus size={18} />
-  New Operation
-</Link>
+          href="/operations/new"
+          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#F97808] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#e66d05]"
+        >
+          <Plus size={18} />
+          New Operation
+        </Link>
       </div>
 
       <div className="grid grid-cols-1 gap-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:grid-cols-3">
@@ -230,13 +230,13 @@ export default function OperationsClient() {
                 {operations.map((operation) => (
                   <tr key={operation.id} className="hover:bg-gray-50">
                     <td className="whitespace-nowrap px-5 py-4">
-  <Link
-    href={`/operations/${operation.id}`}
-    className="font-semibold text-[#062F5B] hover:text-[#F97808] hover:underline"
-  >
-    {operation.reference}
-  </Link>
-</td>
+                      <Link
+                        href={`/operations/${operation.id}`}
+                        className="font-semibold text-[#062F5B] hover:text-[#F97808] hover:underline"
+                      >
+                        {operation.reference}
+                      </Link>
+                    </td>
 
                     <td className="px-5 py-4 text-gray-700">
                       {operation.customer?.companyName || "—"}
@@ -258,10 +258,9 @@ export default function OperationsClient() {
 
                     <td className="whitespace-nowrap px-5 py-4">
                       <span
-                        className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                          statusStyles[operation.status] ||
+                        className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[operation.status] ||
                           "bg-gray-100 text-gray-600"
-                        }`}
+                          }`}
                       >
                         {statusLabels[operation.status] ||
                           operation.status}

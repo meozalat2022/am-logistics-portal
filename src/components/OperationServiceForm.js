@@ -65,6 +65,62 @@ function calculateAirFreightWeights(grossWeight, volume, factor) {
   };
 }
 
+
+function calculateCargoTotals(packages, factor) {
+  const totalPackages = packages.reduce(
+    (sum, item) => sum + (Number(item.quantity) || 0),
+    0
+  );
+
+  const grossWeight = packages.reduce(
+    (sum, item) =>
+      sum +
+      (Number(item.quantity) || 0) *
+      (Number(item.grossWeightKg) || 0),
+    0
+  );
+
+  const volume = packages.reduce(
+    (sum, item) =>
+      sum +
+      ((Number(item.lengthCm) || 0) *
+        (Number(item.widthCm) || 0) *
+        (Number(item.heightCm) || 0) *
+        (Number(item.quantity) || 0)) /
+      1000000,
+    0
+  );
+
+  const grossWeightKg =
+    grossWeight > 0 ? grossWeight.toFixed(3) : "";
+
+  const volumeCbm = volume > 0 ? volume.toFixed(4) : "";
+
+  const airWeights = calculateAirFreightWeights(
+    grossWeightKg,
+    volumeCbm,
+    factor
+  );
+
+  return {
+    totalPackages,
+    grossWeightKg,
+    volumeCbm,
+    ...airWeights,
+  };
+}
+
+function createEmptyPackage() {
+  return {
+    packageType: "CARTON",
+    quantity: "1",
+    lengthCm: "",
+    widthCm: "",
+    heightCm: "",
+    grossWeightKg: "",
+  };
+}
+
 export default function OperationServiceForm({
   service,
   index,
@@ -75,6 +131,49 @@ export default function OperationServiceForm({
   carriers = [],
 }) {
   const [expanded, setExpanded] = useState(true);
+
+  const [carrierSelection, setCarrierSelection] = useState(
+    service.carrierCompanyId || (service.carrier ? "OTHER" : "")
+  );
+
+  const [agentSelection, setAgentSelection] = useState(
+    service.agentCompanyId || (service.agent ? "OTHER" : "")
+  );
+
+  const packages = service.cargoPackages || [];
+
+  function updatePackages(updatedPackages) {
+    const totals = calculateCargoTotals(
+      updatedPackages,
+      service.volumetricFactor || "167"
+    );
+
+    onChange({
+      ...service,
+      cargoPackages: updatedPackages,
+      grossWeightKg: totals.grossWeightKg,
+      volumeCbm: totals.volumeCbm,
+      ...(service.serviceType === "AIR_FREIGHT"
+        ? totals
+        : {}),
+    });
+  }
+
+  function updatePackage(index, field, value) {
+    const updatedPackages = packages.map((item, i) =>
+      i === index ? { ...item, [field]: value } : item
+    );
+
+    updatePackages(updatedPackages);
+  }
+
+  function addPackage() {
+    updatePackages([...packages, createEmptyPackage()]);
+  }
+
+  function removePackage(index) {
+    updatePackages(packages.filter((_, i) => i !== index));
+  }
 
   const selectedType = serviceTypes.find(
     (item) => item.value === service.serviceType
@@ -110,14 +209,11 @@ export default function OperationServiceForm({
     onChange(updatedService);
   }
 
-  const carrierSelection =
-    service.carrierCompanyId || (service.carrier ? "OTHER" : "");
-
-  const agentSelection =
-    service.agentCompanyId || (service.agent ? "OTHER" : "");
 
   function handleServiceTypeChange(value) {
     const selected = serviceTypes.find((item) => item.value === value);
+    setCarrierSelection("");
+    setAgentSelection("");
 
     onChange({
       ...service,
@@ -138,6 +234,7 @@ export default function OperationServiceForm({
       volumetricFactor: value === "AIR_FREIGHT" ? "167" : "",
       volumetricWeightKg: "",
       chargeableWeightKg: "",
+      cargoPackages: [],
     });
   }
 
@@ -196,6 +293,7 @@ export default function OperationServiceForm({
                 </label>
                 <select
                   value={service.serviceType}
+
                   onChange={(event) =>
                     handleServiceTypeChange(event.target.value)
                   }
@@ -335,6 +433,7 @@ export default function OperationServiceForm({
                         value={carrierSelection}
                         onChange={(event) => {
                           const value = event.target.value;
+                          setCarrierSelection(value);
 
                           onChange({
                             ...service,
@@ -371,6 +470,7 @@ export default function OperationServiceForm({
                         value={agentSelection}
                         onChange={(event) => {
                           const value = event.target.value;
+                          setAgentSelection(value);
 
                           onChange({
                             ...service,
@@ -494,56 +594,244 @@ export default function OperationServiceForm({
                 service.serviceType
               ) && (
                   <div>
-                    <h3 className="mb-4 text-sm font-semibold text-[#062F5B]">
-                      Cargo Measurements
-                    </h3>
-
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                       <div>
-                        <label className={labelClass}>
-                          Gross Weight (KG)
-                        </label>
-                        <input
-                          type="number"
-                          min="0"
-                          step="0.001"
-                          value={service.grossWeightKg || ""}
-                          onChange={(event) =>
-                            updateField("grossWeightKg", event.target.value)
-                          }
-                          placeholder="Enter gross weight"
-                          className={inputClass}
-                        />
+                        <h3 className="text-sm font-semibold text-[#062F5B]">
+                          Cargo Packing Details
+                        </h3>
+                        <p className="mt-1 text-xs text-gray-500">
+                          Add packing lines when cargo measurements are available.
+                          Each line represents one package type and its dimensions.
+                        </p>
                       </div>
 
-                      <div>
-                        <label className={labelClass}>
-                          Volume (CBM)
-                        </label>
-                        <input
-                          type="number"
-                          min="0"
-                          step="0.0001"
-                          value={service.volumeCbm || ""}
-                          onChange={(event) =>
-                            updateField("volumeCbm", event.target.value)
-                          }
-                          placeholder="Enter volume"
-                          className={inputClass}
-                        />
-                      </div>
+                      <button
+                        type="button"
+                        onClick={addPackage}
+                        className="rounded-lg bg-[#062F5B] px-4 py-2 text-sm font-medium text-white hover:bg-[#0A427D]"
+                      >
+                        + Add Package Line
+                      </button>
+                    </div>
 
-                      {service.serviceType === "AIR_FREIGHT" && (
-                        <>
+                    {packages.length === 0 ? (
+                      <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50 p-5 text-center text-sm text-gray-500">
+                        No cargo packing details entered yet.
+                      </div>
+                    ) : (
+                      <div className="space-y-4">
+                        {packages.map((item, packageIndex) => (
+                          <div
+                            key={packageIndex}
+                            className="rounded-lg border border-gray-200 bg-gray-50 p-4"
+                          >
+                            <div className="mb-3 flex items-center justify-between">
+                              <h4 className="text-sm font-semibold text-gray-700">
+                                Package Line {packageIndex + 1}
+                              </h4>
+
+                              <button
+                                type="button"
+                                onClick={() => removePackage(packageIndex)}
+                                className="rounded-lg p-2 text-red-500 hover:bg-red-50"
+                                title="Remove package line"
+                              >
+                                <Trash2 size={16} />
+                              </button>
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                              <div>
+                                <label className={labelClass}>Package Type</label>
+                                <select
+                                  value={item.packageType}
+                                  onChange={(event) =>
+                                    updatePackage(
+                                      packageIndex,
+                                      "packageType",
+                                      event.target.value
+                                    )
+                                  }
+                                  className={inputClass}
+                                >
+                                  <option value="CARTON">Carton</option>
+                                  <option value="PALLET">Pallet</option>
+                                  <option value="CRATE">Crate</option>
+                                  <option value="DRUM">Drum</option>
+                                  <option value="OTHER">Other</option>
+                                </select>
+                              </div>
+
+                              <div>
+                                <label className={labelClass}>Quantity</label>
+                                <input
+                                  type="number"
+                                  min="1"
+                                  step="1"
+                                  value={item.quantity}
+                                  onChange={(event) =>
+                                    updatePackage(
+                                      packageIndex,
+                                      "quantity",
+                                      event.target.value
+                                    )
+                                  }
+                                  className={inputClass}
+                                  placeholder="Number of packages"
+                                />
+                              </div>
+
+                              <div>
+                                <label className={labelClass}>
+                                  Gross Weight per Package (KG)
+                                </label>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="0.001"
+                                  value={item.grossWeightKg}
+                                  onChange={(event) =>
+                                    updatePackage(
+                                      packageIndex,
+                                      "grossWeightKg",
+                                      event.target.value
+                                    )
+                                  }
+                                  className={inputClass}
+                                  placeholder="Weight per package"
+                                />
+                              </div>
+
+                              <div>
+                                <label className={labelClass}>Length (CM)</label>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="0.01"
+                                  value={item.lengthCm}
+                                  onChange={(event) =>
+                                    updatePackage(
+                                      packageIndex,
+                                      "lengthCm",
+                                      event.target.value
+                                    )
+                                  }
+                                  className={inputClass}
+                                />
+                              </div>
+
+                              <div>
+                                <label className={labelClass}>Width (CM)</label>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="0.01"
+                                  value={item.widthCm}
+                                  onChange={(event) =>
+                                    updatePackage(
+                                      packageIndex,
+                                      "widthCm",
+                                      event.target.value
+                                    )
+                                  }
+                                  className={inputClass}
+                                />
+                              </div>
+
+                              <div>
+                                <label className={labelClass}>Height (CM)</label>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="0.01"
+                                  value={item.heightCm}
+                                  onChange={(event) =>
+                                    updatePackage(
+                                      packageIndex,
+                                      "heightCm",
+                                      event.target.value
+                                    )
+                                  }
+                                  className={inputClass}
+                                />
+                              </div>
+                            </div>
+
+                            <div className="mt-3 rounded-lg bg-white px-3 py-2 text-xs text-gray-600">
+                              Line volume:{" "}
+                              <strong>
+                                {(
+                                  ((Number(item.lengthCm) || 0) *
+                                    (Number(item.widthCm) || 0) *
+                                    (Number(item.heightCm) || 0) *
+                                    (Number(item.quantity) || 0)) /
+                                  1000000
+                                ).toFixed(4)}{" "}
+                                CBM
+                              </strong>
+                              {" · "}
+                              Line gross weight:{" "}
+                              <strong>
+                                {(
+                                  (Number(item.quantity) || 0) *
+                                  (Number(item.grossWeightKg) || 0)
+                                ).toFixed(3)}{" "}
+                                KG
+                              </strong>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="mt-5 rounded-lg border border-blue-100 bg-blue-50 p-4">
+                      <h4 className="mb-3 text-sm font-semibold text-[#062F5B]">
+                        Cargo Totals
+                      </h4>
+
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                        <div>
+                          <p className="text-xs text-gray-500">Total Packages</p>
+                          <p className="mt-1 text-lg font-semibold text-gray-800">
+                            {calculateCargoTotals(
+                              packages,
+                              service.volumetricFactor || "167"
+                            ).totalPackages}
+                          </p>
+                        </div>
+
+                        <div>
+                          <p className="text-xs text-gray-500">Total Gross Weight</p>
+                          <p className="mt-1 text-lg font-semibold text-gray-800">
+                            {service.grossWeightKg || "—"} KG
+                          </p>
+                        </div>
+
+                        <div>
+                          <p className="text-xs text-gray-500">Total Volume</p>
+                          <p className="mt-1 text-lg font-semibold text-gray-800">
+                            {service.volumeCbm || "—"} CBM
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {service.serviceType === "AIR_FREIGHT" && (
+                      <div className="mt-4 rounded-lg border border-gray-200 p-4">
+                        <h4 className="mb-3 text-sm font-semibold text-[#062F5B]">
+                          Air Freight Weight Calculation
+                        </h4>
+
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                           <div>
                             <label className={labelClass}>
                               Volumetric Factor (KG/CBM)
                             </label>
                             <input
                               type="number"
-                              min="0"
+                              min="1"
                               step="1"
-                              value={service.volumetricFactor || ""}
+                              value={service.volumetricFactor || "167"}
                               onChange={(event) =>
                                 updateField(
                                   "volumetricFactor",
@@ -577,9 +865,14 @@ export default function OperationServiceForm({
                               className={`${inputClass} bg-blue-50 font-semibold`}
                             />
                           </div>
-                        </>
-                      )}
-                    </div>
+                        </div>
+
+                        <p className="mt-3 text-xs text-gray-500">
+                          Chargeable weight is the higher of total gross weight
+                          and volumetric weight.
+                        </p>
+                      </div>
+                    )}
                   </div>
                 )}
 

@@ -13,6 +13,9 @@ import { useRouter } from "next/navigation"; import {
 import CustomerSelector from "@/components/CustomerSelector";
 import OperationServiceForm from "@/components/OperationServiceForm";
 
+
+
+
 function createEmptyService() {
   return {
     serviceType: "",
@@ -30,16 +33,19 @@ function createEmptyService() {
     etd: "",
     eta: "",
     grossWeightKg: "",
-volumeCbm: "",
-volumetricFactor: "",
-volumetricWeightKg: "",
-chargeableWeightKg: "",
+    volumeCbm: "",
+    volumetricFactor: "",
+    volumetricWeightKg: "",
+    chargeableWeightKg: "",
+    cargoPackages: [],
     revenue: "",
     cost: "",
     currency: "USD",
     notes: "",
   };
 }
+
+
 
 export default function NewOperationClient() {
   const router = useRouter();
@@ -133,6 +139,63 @@ export default function NewOperationClient() {
       return;
     }
 
+    const cargoServiceTypes = ["FCL", "LCL", "AIR_FREIGHT"];
+
+    for (let i = 0; i < services.length; i++) {
+      const service = services[i];
+
+      if (!cargoServiceTypes.includes(service.serviceType)) {
+        continue;
+      }
+
+      const packages = service.cargoPackages || [];
+
+      if (packages.length > 100) {
+        setFormError(`Service ${i + 1}: Maximum 100 package lines are allowed.`);
+        return;
+      }
+
+      for (let j = 0; j < packages.length; j++) {
+        const item = packages[j];
+
+        const quantity = Number(item.quantity);
+        const length = Number(item.lengthCm);
+        const width = Number(item.widthCm);
+        const height = Number(item.heightCm);
+        const weight = Number(item.grossWeightKg);
+
+        if (
+          !Number.isInteger(quantity) ||
+          quantity <= 0 ||
+          !Number.isFinite(length) ||
+          length <= 0 ||
+          !Number.isFinite(width) ||
+          width <= 0 ||
+          !Number.isFinite(height) ||
+          height <= 0 ||
+          !Number.isFinite(weight) ||
+          weight <= 0
+        ) {
+          setFormError(
+            `Service ${i + 1}, Package Line ${j + 1}: Please complete all package fields with valid positive values.`
+          );
+          return;
+        }
+
+        if (
+          !/^\d+(\.\d{1,2})?$/.test(String(item.lengthCm)) ||
+          !/^\d+(\.\d{1,2})?$/.test(String(item.widthCm)) ||
+          !/^\d+(\.\d{1,2})?$/.test(String(item.heightCm)) ||
+          !/^\d+(\.\d{1,3})?$/.test(String(item.grossWeightKg))
+        ) {
+          setFormError(
+            `Service ${i + 1}, Package Line ${j + 1}: Dimensions allow up to 2 decimal places and weight allows up to 3.`
+          );
+          return;
+        }
+      }
+    }
+
     for (let i = 0; i < services.length; i++) {
       const service = services[i];
 
@@ -164,13 +227,12 @@ export default function NewOperationClient() {
           containerNumber: service.containerNumber,
           etd: service.etd || null,
           eta: service.eta || null,
-
-
           grossWeightKg: service.grossWeightKg || null,
-volumeCbm: service.volumeCbm || null,
-volumetricFactor: service.volumetricFactor || null,
-volumetricWeightKg: service.volumetricWeightKg || null,
-chargeableWeightKg: service.chargeableWeightKg || null,
+          volumeCbm: service.volumeCbm || null,
+          volumetricFactor: service.volumetricFactor || null,
+          volumetricWeightKg: service.volumetricWeightKg || null,
+          chargeableWeightKg: service.chargeableWeightKg || null,
+          cargoPackages: service.cargoPackages || [],
           revenue: service.revenue || null,
           cost: service.cost || null,
           currency: service.currency,
