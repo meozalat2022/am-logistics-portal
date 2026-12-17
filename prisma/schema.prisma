@@ -105,7 +105,8 @@ model User {
 
   operationsCreated        Operation[]            @relation("OperationCreator")
   assignedServices         OperationService[]     @relation("ServiceAssignee")
-  serviceStatusChanges     ServiceStatusHistory[] @relation("ServiceStatusChanger")
+  serviceStatusChanges     ServiceStatusHistory[] @relation("ServiceStatusChanger") 
+  operationStatusChanges OperationStatusHistory[] @relation("OperationStatusChanger")
   crmActivities            CRMActivity[]          @relation("CRMActivityCreator")
   agentEvaluationsCreated  AgentEvaluation[]      @relation("AgentEvaluationCreator")
   agentInteractionsCreated AgentInteraction[]     @relation("AgentInteractionCreator")
@@ -193,7 +194,7 @@ model CRMActivity {
 
 model Operation {
   id          String          @id @default(cuid())
-  reference   String          @unique
+  reference   String          @unique @default(dbgenerated("('AML-OP-'::text || lpad(nextval('operation_reference_seq'::regclass)::text, 6, '0'::text))"))
   companyId   String          @map("customerId")
   createdById String
   title       String?
@@ -203,8 +204,9 @@ model Operation {
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
 
-  company           Company            @relation(fields: [companyId], references: [id])
-  createdBy         User               @relation("OperationCreator", fields: [createdById], references: [id])
+  company           Company                  @relation(fields: [companyId], references: [id])
+  createdBy         User                     @relation("OperationCreator", fields: [createdById], references: [id])
+  statusHistory     OperationStatusHistory[]
   services          OperationService[]
   agentEvaluations  AgentEvaluation[]
   agentInteractions AgentInteraction[]
@@ -308,6 +310,22 @@ model ServiceStatusHistory {
 
   @@index([serviceId])
   @@index([changedAt])
+}
+
+model OperationStatusHistory {
+  id          String          @id @default(cuid())
+  operationId String
+  status      OperationStatus
+  note        String?
+  changedById String
+  changedAt   DateTime        @default(now())
+
+  operation Operation @relation(fields: [operationId], references: [id], onDelete: Cascade)
+  changedBy User      @relation("OperationStatusChanger", fields: [changedById], references: [id])
+
+  @@index([operationId])
+  @@index([changedAt])
+  @@index([changedById])
 }
 
 model AgentEvaluation {

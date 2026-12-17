@@ -21,6 +21,31 @@ function round(value, decimals) {
   return Math.round((value + Number.EPSILON) * factor) / factor;
 }
 
+
+function parseNumericInput(value, fieldName) {
+  if (
+    typeof value !== "number" &&
+    typeof value !== "string"
+  ) {
+    throw new Error(`${fieldName} must be a valid number.`);
+  }
+
+  if (
+    typeof value === "string" &&
+    value.trim() === ""
+  ) {
+    throw new Error(`${fieldName} is required.`);
+  }
+
+  const number = Number(value);
+
+  if (!Number.isFinite(number)) {
+    throw new Error(`${fieldName} must be a valid number.`);
+  }
+
+  return number;
+}
+
 function validatePackage(item, index) {
   const line = index + 1;
 
@@ -32,11 +57,14 @@ function validatePackage(item, index) {
     throw new Error(`Packing line ${line} has an invalid package type.`);
   }
 
-  const quantity = Number(item.quantity);
-  const lengthCm = Number(item.lengthCm);
-  const widthCm = Number(item.widthCm);
-  const heightCm = Number(item.heightCm);
-  const grossWeightKg = Number(item.grossWeightKg);
+ const quantity = parseNumericInput(item.quantity, "Quantity");
+const lengthCm = parseNumericInput(item.lengthCm, "Length");
+const widthCm = parseNumericInput(item.widthCm, "Width");
+const heightCm = parseNumericInput(item.heightCm, "Height");
+const grossWeightKg = parseNumericInput(
+  item.grossWeightKg,
+  "Gross weight"
+);
 
   if (!Number.isInteger(quantity) || quantity <= 0 || quantity > 1000000) {
     throw new Error(
@@ -159,11 +187,14 @@ export function prepareCargoPackages({
 
   if (serviceType === "AIR_FREIGHT") {
     factor =
-      volumetricFactor === undefined ||
-      volumetricFactor === null ||
-      volumetricFactor === ""
-        ? 167
-        : Number(volumetricFactor);
+  volumetricFactor === undefined ||
+  volumetricFactor === null ||
+  volumetricFactor === ""
+    ? 167
+    : parseNumericInput(
+        volumetricFactor,
+        "Volumetric factor"
+      );
 
     if (
       !Number.isFinite(factor) ||

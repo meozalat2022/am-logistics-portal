@@ -50,7 +50,6 @@ function createEmptyService() {
 export default function NewOperationClient() {
   const router = useRouter();
   const [customer, setCustomer] = useState(null);
-  const [reference, setReference] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [notes, setNotes] = useState("");
@@ -124,10 +123,7 @@ export default function NewOperationClient() {
   async function handleSubmit() {
     setFormError("");
 
-    if (!reference.trim()) {
-      setFormError("Please enter an operation reference.");
-      return;
-    }
+  
 
     if (!customer?.id) {
       setFormError("Please select a customer.");
@@ -209,7 +205,6 @@ export default function NewOperationClient() {
 
     try {
       const payload = {
-        reference: reference.trim(),
         customerId: customer.id,
         title: title.trim(),
         description: description.trim(),
@@ -295,19 +290,7 @@ export default function NewOperationClient() {
         </div>
 
         <div className="grid grid-cols-1 gap-5 p-5 md:grid-cols-2">
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">
-              Operation Reference <span className="text-red-500">*</span>
-            </label>
-            <input
-              type="text"
-              value={reference}
-              onChange={(event) => setReference(event.target.value)}
-              placeholder="e.g. AM-2026-001"
-              maxLength={50}
-              className="w-full rounded-lg border border-gray-300 px-3 py-3 text-sm outline-none focus:border-[#062F5B]"
-            />
-          </div>
+        
 
           <CustomerSelector
             value={customer?.id || ""}

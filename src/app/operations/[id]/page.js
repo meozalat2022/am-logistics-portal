@@ -36,6 +36,20 @@ export default async function OperationDetailsPage({ params }) {
         },
       },
 
+      statusHistory: {
+  include: {
+    changedBy: {
+      select: {
+        id: true,
+        name: true,
+      },
+    },
+  },
+  orderBy: {
+    changedAt: "desc",
+  },
+},
+
       services: {
         where: {
           isArchived: false,
@@ -278,6 +292,49 @@ export default async function OperationDetailsPage({ params }) {
           </div>
         </div>
       </div>
+
+
+
+      {/* Operation Status History */}
+<div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+  <h2 className="text-lg font-semibold text-[#062F5B]">
+    Operation Status History
+  </h2>
+
+  <p className="mt-1 text-sm text-gray-500">
+    A chronological record of operation status changes
+  </p>
+
+  {operation.statusHistory.length === 0 ? (
+    <p className="mt-5 text-sm text-gray-500">
+      No operation status changes have been recorded yet.
+    </p>
+  ) : (
+    <div className="mt-5 space-y-4 border-l-2 border-gray-200 pl-5">
+      {operation.statusHistory.map((history) => (
+        <div key={history.id} className="relative">
+          <div className="absolute -left-[26px] top-1.5 h-3 w-3 rounded-full bg-[#F97808]" />
+
+          <p className="font-semibold text-gray-900">
+            {history.status.replaceAll("_", " ")}
+          </p>
+
+          <p className="mt-1 text-xs text-gray-500">
+            {new Date(history.changedAt).toLocaleString("en-GB")}
+            {" · "}
+            {history.changedBy?.name || "Unknown employee"}
+          </p>
+
+          {history.note && (
+            <p className="mt-2 text-sm text-gray-700">
+              {history.note}
+            </p>
+          )}
+        </div>
+      ))}
+    </div>
+  )}
+</div>
 
       {/* Financial Summary */}
       <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">

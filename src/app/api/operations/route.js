@@ -3,6 +3,10 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import {
+    prepareCargoPackages,
+    persistCargoPackages,
+} from "@/lib/cargoPackages";
 
 const allowedRoles = ["SUPER_ADMIN", "OPERATIONS_SPECIALIST"];
 
@@ -134,6 +138,8 @@ function presentOperation(operation) {
     };
 }
 
+
+
 // GET /api/operations
 export async function GET(request) {
     request.headers.get("cookie");
@@ -160,6 +166,58 @@ export async function GET(request) {
         const search = searchParams.get("search")?.trim() || "";
         const status = searchParams.get("status") || "";
         const serviceType = searchParams.get("serviceType") || "";
+        const assignedToId = searchParams.get("assignedToId")?.trim() || "";
+
+        const etdFrom = searchParams.get("etdFrom") || "";
+        const etdTo = searchParams.get("etdTo") || "";
+        const etaFrom = searchParams.get("etaFrom") || "";
+        const etaTo = searchParams.get("etaTo") || "";
+
+        const requestedPage = Number(searchParams.get("page") || 1);
+        const requestedPageSize = Number(searchParams.get("pageSize") || 25);
+
+        // Sorting parameters
+        const sortBy = searchParams.get("sortBy") || "createdAt";
+        const sortOrder = searchParams.get("sortOrder") || "desc";
+
+        const allowedPageSizes = [25, 50, 100];
+        const allowedSortFields = [
+            "reference",
+            "createdAt",
+            "etd",
+            "eta",
+        ];
+
+        if (
+            !Number.isInteger(requestedPage) ||
+            requestedPage < 1
+        ) {
+            return NextResponse.json(
+                { error: "Invalid page number." },
+                { status: 400 }
+            );
+        }
+
+        if (!allowedPageSizes.includes(requestedPageSize)) {
+            return NextResponse.json(
+                { error: "Invalid page size. Use 25, 50, or 100." },
+                { status: 400 }
+            );
+        }
+
+        if (!allowedSortFields.includes(sortBy)) {
+            return NextResponse.json(
+                { error: "Invalid sorting field." },
+                { status: 400 }
+            );
+        }
+
+        if (!["asc", "desc"].includes(sortOrder)) {
+            return NextResponse.json(
+                { error: "Invalid sorting order. Use asc or desc." },
+                { status: 400 }
+            );
+        }
 
         if (status && !validOperationStatuses.includes(status)) {
             return NextResponse.json(
@@ -175,18 +233,117 @@ export async function GET(request) {
             );
         }
 
+        const employees = await prisma.user.findMany({
+            where: {
+                isActive: true,
+                role: {
+                    in: allowedRoles,
+                },
+            },
+            select: {
+                id: true,
+                name: true,
+            },
+            orderBy: {
+                name: "asc",
+            },
+        });
+
+        if (
+            assignedToId &&
+            !employees.some((employee) => employee.id === assignedToId)
+        ) {
+            return NextResponse.json(
+                { error: "Invalid or inactive assigned employee filter." },
+                { status: 400 }
+            );
+        }
+
+        function parseDateFilter(value, fieldName, endOfDay = false) {
+            if (!value) return null;
+
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+                throw new Error(`${fieldName} must be a valid date.`);
+            }
+
+            const date = new Date(
+                `${value}T${endOfDay ? "23:59:59.999" : "00:00:00.000"}Z`
+            );
+
+            if (
+                Number.isNaN(date.getTime()) ||
+                date.toISOString().slice(0, 10) !== value
+            ) {
+                throw new Error(`${fieldName} must be a valid date.`);
+            }
+
+            return date;
+        }
+
+        let etdFromDate;
+        let etdToDate;
+        let etaFromDate;
+        let etaToDate;
+
+        try {
+            etdFromDate = parseDateFilter(etdFrom, "ETD From");
+            etdToDate = parseDateFilter(etdTo, "ETD To", true);
+            etaFromDate = parseDateFilter(etaFrom, "ETA From");
+            etaToDate = parseDateFilter(etaTo, "ETA To", true);
+
+            if (etdFromDate && etdToDate && etdFromDate > etdToDate) {
+                throw new Error("ETD From cannot be later than ETD To.");
+            }
+
+            if (etaFromDate && etaToDate && etaFromDate > etaToDate) {
+                throw new Error("ETA From cannot be later than ETA To.");
+            }
+        } catch (validationError) {
+            return NextResponse.json(
+                { error: validationError.message },
+                { status: 400 }
+            );
+        }
+
         const where = {
             ...(status ? { status } : {}),
-            ...(serviceType
+
+            ...(serviceType ||
+            assignedToId ||
+            etdFromDate ||
+            etdToDate ||
+            etaFromDate ||
+            etaToDate
                 ? {
                     services: {
                         some: {
-                            serviceType,
                             isArchived: false,
+
+                            ...(serviceType ? { serviceType } : {}),
+                            ...(assignedToId ? { assignedToId } : {}),
+
+                            ...(etdFromDate || etdToDate
+                                ? {
+                                    etd: {
+                                        ...(etdFromDate ? { gte: etdFromDate } : {}),
+                                        ...(etdToDate ? { lte: etdToDate } : {}),
+                                    },
+                                }
+                                : {}),
+
+                            ...(etaFromDate || etaToDate
+                                ? {
+                                    eta: {
+                                        ...(etaFromDate ? { gte: etaFromDate } : {}),
+                                        ...(etaToDate ? { lte: etaToDate } : {}),
+                                    },
+                                }
+                                : {}),
                         },
                     },
                 }
                 : {}),
+
             ...(search
                 ? {
                     OR: [
@@ -248,54 +405,193 @@ export async function GET(request) {
                 : {}),
         };
 
-        const operations = await prisma.operation.findMany({
-            where,
-            include: {
-                company: {
-                    select: {
-                        id: true,
-                        companyName: true,
-                        country: true,
-                    },
+        // Count all matching operations before pagination.
+        const total = await prisma.operation.count({ where });
+
+        const totalPages = Math.ceil(total / requestedPageSize);
+
+        const page = Math.min(
+            requestedPage,
+            Math.max(totalPages, 1)
+        );
+
+        const skip = (page - 1) * requestedPageSize;
+
+        let orderedOperationIds = [];
+
+        if (sortBy === "reference" || sortBy === "createdAt") {
+            // Database-level sorting for reference and creation date.
+            const orderBy =
+                sortBy === "reference"
+                    ? [
+                        { reference: sortOrder },
+                        { id: "asc" },
+                    ]
+                    : [
+                        { createdAt: sortOrder },
+                        { reference: "asc" },
+                    ];
+
+            const sortedOperations = await prisma.operation.findMany({
+                where,
+                select: {
+                    id: true,
                 },
-                createdBy: {
-                    select: {
-                        id: true,
-                        name: true,
-                    },
+                orderBy,
+                skip,
+                take: requestedPageSize,
+            });
+
+            orderedOperationIds = sortedOperations.map(
+                (operation) => operation.id
+            );
+        } else {
+            // Retrieve lightweight sorting data for all matching operations.
+            const operationRows = await prisma.operation.findMany({
+                where,
+                select: {
+                    id: true,
+                    reference: true,
                 },
-                services: {
+            });
+
+            if (operationRows.length > 0) {
+                const operationIds = operationRows.map(
+                    (operation) => operation.id
+                );
+
+                // Get the earliest non-null ETD or ETA from active services.
+                const dateGroups = await prisma.operationService.groupBy({
+                    by: ["operationId"],
                     where: {
-                        isArchived: false,
-                    },
-                    include: {
-                        assignedTo: {
-                            select: {
-                                id: true,
-                                name: true,
-                            },
+                        operationId: {
+                            in: operationIds,
                         },
-                        statusHistory: {
-                            orderBy: { changedAt: "desc" },
-                            take: 5,
-                            include: {
-                                changedBy: {
-                                    select: {
-                                        id: true,
-                                        name: true,
+                        isArchived: false,
+                        [sortBy]: {
+                            not: null,
+                        },
+                    },
+                    _min: {
+                        [sortBy]: true,
+                    },
+                });
+
+                const dateByOperationId = new Map(
+                    dateGroups.map((group) => [
+                        group.operationId,
+                        group._min[sortBy],
+                    ])
+                );
+
+                operationRows.sort((a, b) => {
+                    const dateA = dateByOperationId.get(a.id) || null;
+                    const dateB = dateByOperationId.get(b.id) || null;
+
+                    // Records without a date always appear last.
+                    if (dateA === null && dateB !== null) return 1;
+                    if (dateA !== null && dateB === null) return -1;
+
+                    // If both dates are null, sort by reference.
+                    if (dateA === null && dateB === null) {
+                        return a.reference.localeCompare(b.reference);
+                    }
+
+                    const difference =
+                        new Date(dateA).getTime() -
+                        new Date(dateB).getTime();
+
+                    if (difference !== 0) {
+                        return sortOrder === "asc"
+                            ? difference
+                            : -difference;
+                    }
+
+                    // Stable tie-breaker for identical dates.
+                    return a.reference.localeCompare(b.reference);
+                });
+
+                orderedOperationIds = operationRows
+                    .slice(skip, skip + requestedPageSize)
+                    .map((operation) => operation.id);
+            }
+        }
+
+        // Retrieve full records only for the requested page.
+        const operations = orderedOperationIds.length > 0
+            ? await prisma.operation.findMany({
+                where: {
+                    id: {
+                        in: orderedOperationIds,
+                    },
+                },
+                include: {
+                    company: {
+                        select: {
+                            id: true,
+                            companyName: true,
+                            country: true,
+                        },
+                    },
+                    createdBy: {
+                        select: {
+                            id: true,
+                            name: true,
+                        },
+                    },
+                    services: {
+                        where: {
+                            isArchived: false,
+                        },
+                        include: {
+                            assignedTo: {
+                                select: {
+                                    id: true,
+                                    name: true,
+                                },
+                            },
+                            statusHistory: {
+                                orderBy: {
+                                    changedAt: "desc",
+                                },
+                                take: 5,
+                                include: {
+                                    changedBy: {
+                                        select: {
+                                            id: true,
+                                            name: true,
+                                        },
                                     },
                                 },
                             },
                         },
+                        orderBy: {
+                            createdAt: "asc",
+                        },
                     },
-                    orderBy: { createdAt: "asc" },
                 },
-            },
-            orderBy: { createdAt: "desc" },
-        });
+            })
+            : [];
+
+        // Preserve the exact order established before pagination.
+        const operationOrder = new Map(
+            orderedOperationIds.map((id, index) => [id, index])
+        );
+
+        operations.sort(
+            (a, b) =>
+                operationOrder.get(a.id) - operationOrder.get(b.id)
+        );
 
         return NextResponse.json({
             operations: operations.map(presentOperation),
+            employees,
+            pagination: {
+                page,
+                pageSize: requestedPageSize,
+                total,
+                totalPages,
+            },
         });
     } catch (error) {
         console.error("GET operations error:", error);
@@ -306,6 +602,7 @@ export async function GET(request) {
         );
     }
 }
+
 
 // POST /api/operations
 export async function POST(request) {
@@ -347,7 +644,6 @@ export async function POST(request) {
         }
 
         const {
-            reference,
             customerId,
             title,
             description,
@@ -356,8 +652,6 @@ export async function POST(request) {
         } = body;
 
         if (
-            typeof reference !== "string" ||
-            !reference.trim() ||
             typeof customerId !== "string" ||
             !customerId.trim() ||
             !Array.isArray(services) ||
@@ -366,7 +660,7 @@ export async function POST(request) {
             return NextResponse.json(
                 {
                     error:
-                        "A valid reference, customer, and at least one service are required.",
+                        "A valid customer and at least one service are required.",
                 },
                 { status: 400 }
             );
@@ -386,12 +680,7 @@ export async function POST(request) {
             );
         }
 
-        if (reference.trim().length > 50) {
-            return NextResponse.json(
-                { error: "Reference cannot exceed 50 characters." },
-                { status: 400 }
-            );
-        }
+
 
         const company = await prisma.company.findFirst({
             where: {
@@ -409,26 +698,23 @@ export async function POST(request) {
             );
         }
 
-        const existingOperation = await prisma.operation.findUnique({
-            where: { reference: reference.trim() },
-            select: { id: true },
-        });
 
-        if (existingOperation) {
-            return NextResponse.json(
-                { error: "This operation reference already exists." },
-                { status: 409 }
-            );
-        }
+
+
 
         let serviceData;
+        let preparedCargoByIndex;
 
         try {
+            preparedCargoByIndex = [];
+
             serviceData = services.map((service, index) => {
                 const serviceNumber = index + 1;
 
                 if (!validServiceTypes.includes(service.serviceType)) {
-                    throw new Error(`Service ${serviceNumber}: Invalid service type.`);
+                    throw new Error(
+                        `Service ${serviceNumber}: Invalid service type.`
+                    );
                 }
 
                 const assignedToId = optionalText(
@@ -449,19 +735,17 @@ export async function POST(request) {
                     100
                 );
 
-
                 let grossWeightKg = null;
                 let volumeCbm = null;
                 let volumetricFactor = null;
                 let volumetricWeightKg = null;
                 let chargeableWeightKg = null;
 
-                let cargoPackagesData = null;
-
-                const hasCargoPackages = Object.prototype.hasOwnProperty.call(
-                    service,
-                    "cargoPackages"
-                );
+                const hasCargoPackages =
+                    Object.prototype.hasOwnProperty.call(
+                        service,
+                        "cargoPackages"
+                    );
 
                 if (hasCargoPackages) {
                     if (!Array.isArray(service.cargoPackages)) {
@@ -470,152 +754,142 @@ export async function POST(request) {
                         );
                     }
 
-                    if (service.cargoPackages.length > 100) {
+                    if (cargoServiceTypes.includes(service.serviceType)) {
+                        const preparedCargo = prepareCargoPackages({
+                            serviceType: service.serviceType,
+                            packages: service.cargoPackages,
+                            volumetricFactor: service.volumetricFactor,
+                        });
+
+                        preparedCargoByIndex[index] = preparedCargo;
+
+                        grossWeightKg =
+                            preparedCargo.totals.grossWeightKg;
+                        volumeCbm =
+                            preparedCargo.totals.volumeCbm;
+                        volumetricFactor =
+                            preparedCargo.totals.volumetricFactor;
+                        volumetricWeightKg =
+                            preparedCargo.totals.volumetricWeightKg;
+                        chargeableWeightKg =
+                            preparedCargo.totals.chargeableWeightKg;
+                    } else {
+                        if (service.cargoPackages.length > 0) {
+                            throw new Error(
+                                `Service ${serviceNumber}: Cargo packages are not supported for this service type.`
+                            );
+                        }
+                    }
+
+                } else {
+                    // Legacy aggregate measurements are supported only
+                    // for FCL, LCL, and Air Freight.
+                    if (cargoServiceTypes.includes(service.serviceType)) {
+                        grossWeightKg = validMeasurement(
+                            service.grossWeightKg,
+                            `Service ${serviceNumber} gross weight`,
+                            3
+                        );
+
+                        volumeCbm = validMeasurement(
+                            service.volumeCbm,
+                            `Service ${serviceNumber} volume`,
+                            4
+                        );
+                    } else {
+                        const hasLegacyMeasurements =
+                            service.grossWeightKg !== undefined &&
+                            service.grossWeightKg !== null &&
+                            service.grossWeightKg !== "" ||
+                            service.volumeCbm !== undefined &&
+                            service.volumeCbm !== null &&
+                            service.volumeCbm !== "";
+
+                        if (hasLegacyMeasurements) {
+                            throw new Error(
+                                `Service ${serviceNumber}: Cargo measurements are not supported for this service type.`
+                            );
+                        }
+                    }
+
+
+                    if (
+                        grossWeightKg !== null &&
+                        grossWeightKg > 999999999.999
+                    ) {
                         throw new Error(
-                            `Service ${serviceNumber}: Maximum 100 package lines are allowed.`
+                            `Service ${serviceNumber}: Gross weight exceeds the maximum supported value.`
                         );
                     }
 
                     if (
-                        service.cargoPackages.length > 0 &&
-                        !cargoServiceTypes.includes(service.serviceType)
+                        volumeCbm !== null &&
+                        volumeCbm > 99999999.9999
                     ) {
                         throw new Error(
-                            `Service ${serviceNumber}: Cargo packages are not supported for this service type.`
+                            `Service ${serviceNumber}: Volume exceeds the maximum supported value.`
                         );
                     }
 
-                    let totalGrossWeight = 0;
-                    let totalVolume = 0;
-
-                    cargoPackagesData = service.cargoPackages.map((item, packageIndex) => {
-                        const packageNumber = packageIndex + 1;
+                    if (service.serviceType === "AIR_FREIGHT") {
+                        volumetricFactor = validMeasurement(
+                            service.volumetricFactor === undefined ||
+                                service.volumetricFactor === null ||
+                                service.volumetricFactor === ""
+                                ? 167
+                                : service.volumetricFactor,
+                            `Service ${serviceNumber} volumetric factor`,
+                            2
+                        );
 
                         if (
-                            !item ||
-                            typeof item !== "object" ||
-                            Array.isArray(item)
+                            volumetricFactor === null ||
+                            volumetricFactor <= 0 ||
+                            volumetricFactor > 999999.99
                         ) {
                             throw new Error(
-                                `Service ${serviceNumber}, Package ${packageNumber}: Invalid package data.`
+                                `Service ${serviceNumber}: Volumetric factor must be positive and within the supported limit.`
                             );
                         }
 
-                        if (!validPackageTypes.includes(item.packageType)) {
-                            throw new Error(
-                                `Service ${serviceNumber}, Package ${packageNumber}: Invalid package type.`
+                        if (volumeCbm !== null) {
+                            volumetricWeightKg = Number(
+                                (volumeCbm * volumetricFactor).toFixed(3)
                             );
-                        }
 
-                        const quantity = Number(item.quantity);
-                        const lengthCm = Number(item.lengthCm);
-                        const widthCm = Number(item.widthCm);
-                        const heightCm = Number(item.heightCm);
-                        const packageWeight = Number(item.grossWeightKg);
-
-                        if (!Number.isInteger(quantity) || quantity <= 0) {
-                            throw new Error(
-                                `Service ${serviceNumber}, Package ${packageNumber}: Quantity must be a positive whole number.`
-                            );
-                        }
-
-                        const dimensions = [
-                            ["Length", item.lengthCm, lengthCm],
-                            ["Width", item.widthCm, widthCm],
-                            ["Height", item.heightCm, heightCm],
-                        ];
-
-                        for (const [label, originalValue, numericValue] of dimensions) {
                             if (
-                                originalValue === undefined ||
-                                originalValue === null ||
-                                originalValue === "" ||
-                                !Number.isFinite(numericValue) ||
-                                numericValue <= 0 ||
-                                !/^\d+(\.\d{1,2})?$/.test(String(originalValue))
+                                !Number.isFinite(volumetricWeightKg) ||
+                                volumetricWeightKg > 999999999.999
                             ) {
                                 throw new Error(
-                                    `Service ${serviceNumber}, Package ${packageNumber}: ${label} must be positive with up to 2 decimal places.`
+                                    `Service ${serviceNumber}: Calculated volumetric weight exceeds the maximum supported value.`
                                 );
                             }
                         }
 
                         if (
-                            item.grossWeightKg === undefined ||
-                            item.grossWeightKg === null ||
-                            item.grossWeightKg === "" ||
-                            !Number.isFinite(packageWeight) ||
-                            packageWeight <= 0 ||
-                            !/^\d+(\.\d{1,3})?$/.test(String(item.grossWeightKg))
+                            grossWeightKg !== null ||
+                            volumetricWeightKg !== null
                         ) {
-                            throw new Error(
-                                `Service ${serviceNumber}, Package ${packageNumber}: Gross weight must be positive with up to 3 decimal places.`
+                            chargeableWeightKg = Number(
+                                Math.max(
+                                    grossWeightKg || 0,
+                                    volumetricWeightKg || 0
+                                ).toFixed(3)
                             );
                         }
-
-                        totalGrossWeight += quantity * packageWeight;
-
-                        totalVolume +=
-                            (lengthCm * widthCm * heightCm * quantity) / 1000000;
-
-                        return {
-                            packageType: item.packageType,
-                            quantity,
-                            lengthCm,
-                            widthCm,
-                            heightCm,
-                            grossWeightKg: packageWeight,
-                        };
-                    });
-
-                    if (cargoPackagesData.length > 0) {
-                        grossWeightKg = Number(totalGrossWeight.toFixed(3));
-                        volumeCbm = Number(totalVolume.toFixed(4));
-                    }
-                } else {
-                    // Backward compatibility for requests using legacy aggregate measurements.
-                    grossWeightKg = validMeasurement(
-                        service.grossWeightKg,
-                        `Service ${serviceNumber} gross weight`,
-                        3
-                    );
-
-                    volumeCbm = validMeasurement(
-                        service.volumeCbm,
-                        `Service ${serviceNumber} volume`,
-                        4
-                    );
-                }
-
-                if (service.serviceType === "AIR_FREIGHT") {
-                    volumetricFactor = validMeasurement(
-                        service.volumetricFactor || 167,
-                        `Service ${serviceNumber} volumetric factor`,
-                        2
-                    );
-
-                    if (volumetricFactor === null || volumetricFactor <= 0) {
-                        throw new Error(
-                            `Service ${serviceNumber}: Volumetric factor must be greater than zero.`
-                        );
-                    }
-
-                    if (volumeCbm !== null) {
-                        volumetricWeightKg = Number(
-                            (volumeCbm * volumetricFactor).toFixed(3)
-                        );
-                    }
-
-                    if (grossWeightKg !== null || volumetricWeightKg !== null) {
-                        chargeableWeightKg = Math.max(
-                            grossWeightKg || 0,
-                            volumetricWeightKg || 0
-                        );
                     }
                 }
 
-                const etd = validDate(service.etd, `Service ${serviceNumber} ETD`);
-                const eta = validDate(service.eta, `Service ${serviceNumber} ETA`);
+                const etd = validDate(
+                    service.etd,
+                    `Service ${serviceNumber} ETD`
+                );
+
+                const eta = validDate(
+                    service.eta,
+                    `Service ${serviceNumber} ETA`
+                );
 
                 if (etd && eta && eta < etd) {
                     throw new Error(
@@ -624,7 +898,8 @@ export async function POST(request) {
                 }
 
                 const currency =
-                    typeof service.currency === "string" && service.currency.trim()
+                    typeof service.currency === "string" &&
+                        service.currency.trim()
                         ? service.currency.trim().toUpperCase()
                         : "USD";
 
@@ -636,48 +911,49 @@ export async function POST(request) {
 
                 return {
                     serviceType: service.serviceType,
-                    transportMode: serviceTransportModes[service.serviceType],
+                    transportMode:
+                        serviceTransportModes[service.serviceType],
                     status: "PENDING",
                     assignedToId,
                     agentCompanyId,
                     carrierCompanyId,
+
                     grossWeightKg,
                     volumeCbm,
                     volumetricFactor,
                     volumetricWeightKg,
                     chargeableWeightKg,
-                    ...(cargoPackagesData && cargoPackagesData.length > 0
-                        ? {
-                            cargoPackages: {
-                                create: cargoPackagesData,
-                            },
-                        }
-                        : {}),
+
                     origin: optionalText(
                         service.origin,
                         `Service ${serviceNumber} origin`,
                         255
                     ),
+
                     destination: optionalText(
                         service.destination,
                         `Service ${serviceNumber} destination`,
                         255
                     ),
+
                     carrier: optionalText(
                         service.carrier,
                         `Service ${serviceNumber} carrier`,
                         255
                     ),
+
                     agent: optionalText(
                         service.agent,
                         `Service ${serviceNumber} agent`,
                         255
                     ),
+
                     bookingNumber: optionalText(
                         service.bookingNumber,
                         `Service ${serviceNumber} booking number`,
                         100
                     ),
+
                     containerNumber: optionalText(
                         service.containerNumber,
                         `Service ${serviceNumber} container number`,
@@ -691,10 +967,12 @@ export async function POST(request) {
                         service.revenue,
                         `Service ${serviceNumber} revenue`
                     ),
+
                     cost: validAmount(
                         service.cost,
                         `Service ${serviceNumber} cost`
                     ),
+
                     currency,
 
                     notes: optionalText(
@@ -757,6 +1035,7 @@ export async function POST(request) {
                     .filter(Boolean)
             ),
         ];
+
         const carrierCompanyIds = [
             ...new Set(
                 serviceData
@@ -807,50 +1086,95 @@ export async function POST(request) {
             }
         }
 
-        const operation = await prisma.operation.create({
-            data: {
-                reference: reference.trim(),
-                companyId: customerId.trim(),
-                createdById: session.user.id,
-                title: optionalText(title, "Operation title", 255),
-                description: optionalText(description, "Operation description", 2000),
-                notes: optionalText(notes, "Operation notes", 5000),
-                status: "OPEN",
-                services: {
-                    create: serviceData,
-                },
-            },
-            include: {
-                company: {
-                    select: {
-                        id: true,
-                        companyName: true,
+        const operation = await prisma.$transaction(
+            async (tx) => {
+                const createdOperation = await tx.operation.create({
+                    data: {
+                        companyId: customerId.trim(),
+                        createdById: session.user.id,
+                        title: optionalText(
+                            title,
+                            "Operation title",
+                            255
+                        ),
+                        description: optionalText(
+                            description,
+                            "Operation description",
+                            2000
+                        ),
+                        notes: optionalText(
+                            notes,
+                            "Operation notes",
+                            5000
+                        ),
+                        status: "OPEN",
                     },
-                },
-                createdBy: {
-                    select: {
-                        id: true,
-                        name: true,
-                    },
-                },
-                services: {
+                    select: { id: true },
+                });
+
+                for (let index = 0; index < serviceData.length; index++) {
+                    const createdService =
+                        await tx.operationService.create({
+                            data: {
+                                ...serviceData[index],
+                                operationId: createdOperation.id,
+                            },
+                            select: { id: true },
+                        });
+
+                    const preparedCargo = preparedCargoByIndex[index];
+
+                    if (preparedCargo) {
+                        await persistCargoPackages(
+                            tx,
+                            createdService.id,
+                            preparedCargo
+                        );
+                    }
+                }
+
+                return tx.operation.findUnique({
+                    where: { id: createdOperation.id },
                     include: {
-                        assignedTo: {
+                        company: {
+                            select: {
+                                id: true,
+                                companyName: true,
+                            },
+                        },
+                        createdBy: {
                             select: {
                                 id: true,
                                 name: true,
                             },
                         },
-                        statusHistory: true,
-                        cargoPackages: {
+                        services: {
+                            include: {
+                                assignedTo: {
+                                    select: {
+                                        id: true,
+                                        name: true,
+                                    },
+                                },
+                                statusHistory: true,
+                                cargoPackages: {
+                                    orderBy: {
+                                        createdAt: "asc",
+                                    },
+                                },
+                            },
                             orderBy: {
                                 createdAt: "asc",
                             },
                         },
                     },
-                },
+                });
             },
-        });
+            {
+                maxWait: 10000,
+                timeout: 15000,
+            }
+        );
 
         return NextResponse.json(
             {
@@ -864,7 +1188,7 @@ export async function POST(request) {
 
         if (error.code === "P2002") {
             return NextResponse.json(
-                { error: "This operation reference already exists." },
+                { error: "A record with this unique value already exists." },
                 { status: 409 }
             );
         }

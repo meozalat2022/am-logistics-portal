@@ -82,14 +82,14 @@ export async function PATCH(request, { params }) {
       );
     }
 
-const existing = await prisma.operation.findUnique({
-  where: { id },
-  select: {
-    id: true,
-    reference: true,
-    status: true,
-  },
-});
+    const existing = await prisma.operation.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        reference: true,
+        status: true,
+      },
+    });
 
     if (!existing) {
       return NextResponse.json(
@@ -100,21 +100,10 @@ const existing = await prisma.operation.findUnique({
 
     const data = {};
 
+    let statusNote = null;
+    let statusChanged = false;
+
     try {
-      if (Object.hasOwn(body, "reference")) {
-        if (
-          typeof body.reference !== "string" ||
-          !body.reference.trim() ||
-          body.reference.trim().length > 50
-        ) {
-          throw new Error(
-            "A valid operation reference is required (maximum 50 characters)."
-          );
-        }
-
-        data.reference = body.reference.trim();
-      }
-
       if (Object.hasOwn(body, "customerId")) {
         if (
           typeof body.customerId !== "string" ||
@@ -166,6 +155,15 @@ const existing = await prisma.operation.findUnique({
         }
 
         data.status = body.status;
+        statusChanged = body.status !== existing.status;
+
+        if (statusChanged) {
+          statusNote = optionalText(
+            body.statusNote ?? "",
+            "Status note",
+            2000
+          );
+        }
       }
     } catch (error) {
       return NextResponse.json(
@@ -181,81 +179,112 @@ const existing = await prisma.operation.findUnique({
       );
     }
 
- const updated = await prisma.$transaction(async (tx) => {
-  let completionTransition = false;
+    const updated = await prisma.$transaction(
+      async (tx) => {
+        let completionTransition = false;
 
-  if (data.status === "COMPLETED") {
-    // Only one concurrent request can perform this transition.
-    const transition = await tx.operation.updateMany({
-      where: {
-        id,
-        status: { not: "COMPLETED" },
-      },
-      data,
-    });
+        if (Object.hasOwn(data, "status")) {
+          // Only update if the status has not changed since it was read.
+          // This prevents concurrent requests from creating incorrect history.
+          const transition = await tx.operation.updateMany({
+            where: {
+              id,
+              status: existing.status,
+            },
+            data,
+          });
 
-    completionTransition = transition.count === 1;
+          if (transition.count !== 1) {
+            const conflict = new Error(
+              "The operation was updated by another user. Please refresh and try again."
+            );
+            conflict.code = "OPERATION_STATUS_CONFLICT";
+            throw conflict;
+          }
 
-    // If already completed, still allow other supplied fields to update.
-    if (!completionTransition) {
-      const remainingData = { ...data };
-      delete remainingData.status;
+          completionTransition =
+            statusChanged && data.status === "COMPLETED";
 
-      if (Object.keys(remainingData).length > 0) {
-        await tx.operation.update({
+          // Record only genuine status changes.
+          if (statusChanged) {
+            await tx.operationStatusHistory.create({
+              data: {
+                operationId: id,
+                status: data.status,
+                note: statusNote,
+                changedById: session.user.id,
+              },
+            });
+          }
+        } else {
+          await tx.operation.update({
+            where: { id },
+            data,
+          });
+        }
+
+        // Preserve the existing Agent Interaction workflow:
+        // create pending interactions only when the operation
+        // genuinely transitions to COMPLETED.
+        if (completionTransition) {
+          const services = await tx.operationService.findMany({
+            where: {
+              operationId: id,
+              isArchived: false,
+              agentCompanyId: { not: null },
+              agentCompany: {
+                isActive: true,
+                companyTypes: { has: "AGENT" },
+              },
+            },
+            select: {
+              id: true,
+              agentCompanyId: true,
+            },
+          });
+
+          if (services.length > 0) {
+            await tx.agentInteraction.createMany({
+              data: services.map((service) => ({
+                agentCompanyId: service.agentCompanyId,
+                operationId: id,
+                serviceId: service.id,
+                createdById: session.user.id,
+                interactionType: "OPERATION_COMPLETION",
+                interactionDate: new Date(),
+                notes: "Operation completed.",
+                promptStatus: "PENDING",
+              })),
+            });
+          }
+        }
+
+        return tx.operation.findUnique({
           where: { id },
-          data: remainingData,
+          include: {
+            company: true,
+            services: true,
+            statusHistory: {
+              orderBy: {
+                changedAt: "desc",
+              },
+              include: {
+                changedBy: {
+                  select: {
+                    id: true,
+                    name: true,
+                  },
+                },
+              },
+            },
+          },
         });
+      },
+      {
+        maxWait: 10000,
+        timeout: 15000,
       }
-    }
-  } else {
-    await tx.operation.update({
-      where: { id },
-      data,
-    });
-  }
-
-  if (completionTransition) {
-    const services = await tx.operationService.findMany({
-      where: {
-        operationId: id,
-        isArchived: false,
-        agentCompanyId: { not: null },
-        agentCompany: {
-          isActive: true,
-          companyTypes: { has: "AGENT" },
-        },
-      },
-      select: {
-        id: true,
-        agentCompanyId: true,
-      },
-    });
-
-    if (services.length > 0) {
-      await tx.agentInteraction.createMany({
-        data: services.map((service) => ({
-          agentCompanyId: service.agentCompanyId,
-          operationId: id,
-          serviceId: service.id,
-          createdById: session.user.id,
-          interactionType: "OPERATION_COMPLETION",
-          interactionDate: new Date(),
-          notes: "Operation completed.",
-          promptStatus: "PENDING",
-        })),
-      });
-    }
-  }
-
-  return tx.operation.findUnique({
-    where: { id },
-    include: {
-      company: true,
-      services: true,
-    },
-  });
-});
+    );
 
     return NextResponse.json({
       message: "Operation updated successfully.",
@@ -263,6 +292,13 @@ const existing = await prisma.operation.findUnique({
     });
   } catch (error) {
     console.error("PATCH operation error:", error);
+
+    if (error.code === "OPERATION_STATUS_CONFLICT") {
+      return NextResponse.json(
+        { error: error.message },
+        { status: 409 }
+      );
+    }
 
     if (error.code === "P2002") {
       return NextResponse.json(

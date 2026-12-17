@@ -8,9 +8,6 @@ import {
   persistCargoPackages,
 } from "@/lib/cargoPackages";
 
-// Do not add force-dynamic here.
-// The project uses Next.js cacheComponents.
-
 const allowedRoles = [
   "SUPER_ADMIN",
   "OPERATIONS_SPECIALIST",
@@ -25,12 +22,28 @@ const transportModes = {
   IOR: "NOT_APPLICABLE",
 };
 
+const cargoServiceTypes = [
+  "FCL",
+  "LCL",
+  "AIR_FREIGHT",
+];
+
 const validCurrencies = [
-  "USD", "EUR", "EGP", "GBP", "AED", "SAR", "CNY",
+  "USD",
+  "EUR",
+  "EGP",
+  "GBP",
+  "AED",
+  "SAR",
+  "CNY",
 ];
 
 function optionalText(value, field, maxLength) {
-  if (value === undefined || value === null || value === "") {
+  if (
+    value === undefined ||
+    value === null ||
+    value === ""
+  ) {
     return null;
   }
 
@@ -41,14 +54,20 @@ function optionalText(value, field, maxLength) {
   const trimmed = value.trim();
 
   if (trimmed.length > maxLength) {
-    throw new Error(`${field} cannot exceed ${maxLength} characters.`);
+    throw new Error(
+      `${field} cannot exceed ${maxLength} characters.`
+    );
   }
 
   return trimmed || null;
 }
 
 function validDate(value, field) {
-  if (value === undefined || value === null || value === "") {
+  if (
+    value === undefined ||
+    value === null ||
+    value === ""
+  ) {
     return null;
   }
 
@@ -66,8 +85,21 @@ function validDate(value, field) {
 }
 
 function validAmount(value, field) {
-  if (value === undefined || value === null || value === "") {
+  if (
+    value === undefined ||
+    value === null ||
+    value === ""
+  ) {
     return null;
+  }
+
+  if (
+    typeof value !== "number" &&
+    typeof value !== "string"
+  ) {
+    throw new Error(
+      `${field} must be a valid non-negative amount.`
+    );
   }
 
   const amountString = String(value).trim();
@@ -80,16 +112,38 @@ function validAmount(value, field) {
 
   const amount = Number(amountString);
 
-  if (!Number.isFinite(amount) || amount > 9999999999.99) {
-    throw new Error(`${field} is outside the permitted range.`);
+  if (
+    !Number.isFinite(amount) ||
+    amount > 9999999999.99
+  ) {
+    throw new Error(
+      `${field} is outside the permitted range.`
+    );
   }
 
   return amount.toFixed(2);
 }
 
-function validMeasurement(value, fieldName, decimalPlaces = 3) {
-  if (value === undefined || value === null || value === "") {
+function validMeasurement(
+  value,
+  fieldName,
+  decimalPlaces = 3
+) {
+  if (
+    value === undefined ||
+    value === null ||
+    value === ""
+  ) {
     return null;
+  }
+
+  if (
+    typeof value !== "number" &&
+    typeof value !== "string"
+  ) {
+    throw new Error(
+      `${fieldName} must be a valid number.`
+    );
   }
 
   const measurementString = String(value).trim();
@@ -107,15 +161,26 @@ function validMeasurement(value, fieldName, decimalPlaces = 3) {
   const measurement = Number(measurementString);
 
   if (!Number.isFinite(measurement)) {
-    throw new Error(`${fieldName} must be a valid number.`);
+    throw new Error(
+      `${fieldName} must be a valid number.`
+    );
   }
 
   return measurement;
 }
 
+function round(value, decimals) {
+  const factor = 10 ** decimals;
+
+  return (
+    Math.round((value + Number.EPSILON) * factor) /
+    factor
+  );
+}
 
 export async function POST(request, { params }) {
   request.headers.get("cookie");
+
   try {
     const session = await getServerSession(authOptions);
 
@@ -128,7 +193,10 @@ export async function POST(request, { params }) {
 
     if (!allowedRoles.includes(session.user.role)) {
       return NextResponse.json(
-        { error: "You do not have permission to add services." },
+        {
+          error:
+            "You do not have permission to add services.",
+        },
         { status: 403 }
       );
     }
@@ -141,12 +209,19 @@ export async function POST(request, { params }) {
       body = await request.json();
     } catch {
       return NextResponse.json(
-        { error: "Request body must contain valid JSON." },
+        {
+          error:
+            "Request body must contain valid JSON.",
+        },
         { status: 400 }
       );
     }
 
-    if (!body || typeof body !== "object" || Array.isArray(body)) {
+    if (
+      !body ||
+      typeof body !== "object" ||
+      Array.isArray(body)
+    ) {
       return NextResponse.json(
         { error: "Invalid request body." },
         { status: 400 }
@@ -165,15 +240,22 @@ export async function POST(request, { params }) {
       );
     }
 
-    const serviceTypes = Object.keys(transportModes);
-
-    if (!serviceTypes.includes(body.serviceType)) {
+    if (
+      typeof body.serviceType !== "string" ||
+      !Object.hasOwn(transportModes, body.serviceType)
+    ) {
       return NextResponse.json(
         { error: "A valid service type is required." },
         { status: 400 }
       );
     }
 
+    const serviceType = body.serviceType;
+
+    let serviceData;
+    let preparedCargo = null;
+
+    // Validate and prepare all data before opening the transaction.
     try {
       const assignedToId = optionalText(
         body.assignedToId,
@@ -209,13 +291,9 @@ export async function POST(request, { params }) {
           where: {
             id: agentCompanyId,
             isActive: true,
-            companyTypes: {
-              has: "AGENT",
-            },
+            companyTypes: { has: "AGENT" },
           },
-          select: {
-            id: true,
-          },
+          select: { id: true },
         });
 
         if (!agentCompany) {
@@ -236,13 +314,9 @@ export async function POST(request, { params }) {
           where: {
             id: carrierCompanyId,
             isActive: true,
-            companyTypes: {
-              has: "CARRIER",
-            },
+            companyTypes: { has: "CARRIER" },
           },
-          select: {
-            id: true,
-          },
+          select: { id: true },
         });
 
         if (!carrierCompany) {
@@ -252,24 +326,13 @@ export async function POST(request, { params }) {
         }
       }
 
-
-
-      
-
-
-      
-             const supportsCargoMeasurements = [
-        "FCL",
-        "LCL",
-        "AIR_FREIGHT",
-      ].includes(body.serviceType);
-
-      let preparedCargo = null;
+      const supportsCargoMeasurements =
+        cargoServiceTypes.includes(serviceType);
 
       if (Object.hasOwn(body, "packages")) {
         if (supportsCargoMeasurements) {
           preparedCargo = prepareCargoPackages({
-            serviceType: body.serviceType,
+            serviceType,
             packages: body.packages,
             volumetricFactor: body.volumetricFactor,
           });
@@ -283,104 +346,206 @@ export async function POST(request, { params }) {
         }
       }
 
+            if (!supportsCargoMeasurements) {
+        const hasGrossWeight =
+          body.grossWeightKg !== undefined &&
+          body.grossWeightKg !== null &&
+          body.grossWeightKg !== "";
+
+        const hasVolume =
+          body.volumeCbm !== undefined &&
+          body.volumeCbm !== null &&
+          body.volumeCbm !== "";
+
+        if (hasGrossWeight || hasVolume) {
+          throw new Error(
+            "Gross weight and volume are not supported for this service type."
+          );
+        }
+      }
+
       const grossWeightKg = supportsCargoMeasurements
-        ? validMeasurement(body.grossWeightKg, "Gross weight", 3)
+        ? validMeasurement(
+            body.grossWeightKg,
+            "Gross weight",
+            3
+          )
         : null;
 
       const volumeCbm = supportsCargoMeasurements
-        ? validMeasurement(body.volumeCbm, "Volume", 4)
+        ? validMeasurement(
+            body.volumeCbm,
+            "Volume",
+            4
+          )
         : null;
 
       let volumetricFactor = null;
       let volumetricWeightKg = null;
       let chargeableWeightKg = null;
 
-      if (body.serviceType === "AIR_FREIGHT") {
+      if (serviceType === "AIR_FREIGHT") {
         volumetricFactor = validMeasurement(
           body.volumetricFactor ?? 167,
           "Volumetric factor",
           2
         );
 
-        if (volumetricFactor === null || volumetricFactor <= 0) {
+        if (
+          volumetricFactor === null ||
+          volumetricFactor <= 0
+        ) {
           throw new Error(
             "Volumetric factor must be greater than zero."
           );
         }
 
         if (volumeCbm !== null) {
-          volumetricWeightKg = Number(
-            (volumeCbm * volumetricFactor).toFixed(3)
+          volumetricWeightKg = round(
+            volumeCbm * volumetricFactor,
+            3
           );
         }
 
-        if (grossWeightKg !== null || volumetricWeightKg !== null) {
-          chargeableWeightKg = Number(
+        if (
+          grossWeightKg !== null ||
+          volumetricWeightKg !== null
+        ) {
+          chargeableWeightKg = round(
             Math.max(
               grossWeightKg || 0,
               volumetricWeightKg || 0
-            ).toFixed(3)
+            ),
+            3
           );
         }
+      }
+
+      // Cargo package calculations take precedence when
+      // package lines are supplied.
+      if (preparedCargo) {
+        volumetricFactor =
+          preparedCargo.totals.volumetricFactor;
+
+        volumetricWeightKg =
+          preparedCargo.totals.volumetricWeightKg;
+
+        chargeableWeightKg =
+          preparedCargo.totals.chargeableWeightKg;
       }
 
       const etd = validDate(body.etd, "ETD");
       const eta = validDate(body.eta, "ETA");
 
       if (etd && eta && eta < etd) {
-        throw new Error("ETA cannot be earlier than ETD.");
+        throw new Error(
+          "ETA cannot be earlier than ETD."
+        );
       }
 
       const currency = (
-        optionalText(body.currency ?? "USD", "Currency", 3) || "USD"
+        optionalText(
+          body.currency ?? "USD",
+          "Currency",
+          3
+        ) || "USD"
       ).toUpperCase();
 
       if (!validCurrencies.includes(currency)) {
         throw new Error("Unsupported currency.");
       }
 
-      const serviceData = {
+      serviceData = {
         operationId: id,
-        serviceType: body.serviceType,
-        transportMode: transportModes[body.serviceType],
+        serviceType,
+        transportMode: transportModes[serviceType],
         status: "PENDING",
+
         assignedToId,
-        origin: optionalText(body.origin, "Origin", 255),
-        destination: optionalText(body.destination, "Destination", 255),
-        carrier: optionalText(body.carrier, "Carrier", 255),
+
+        origin: optionalText(
+          body.origin,
+          "Origin",
+          255
+        ),
+
+        destination: optionalText(
+          body.destination,
+          "Destination",
+          255
+        ),
+
+        carrier: optionalText(
+          body.carrier,
+          "Carrier",
+          255
+        ),
+
         carrierCompanyId,
-        agent: optionalText(body.agent, "Agent", 255),
+
+        agent: optionalText(
+          body.agent,
+          "Agent",
+          255
+        ),
+
         agentCompanyId,
-        bookingNumber: optionalText(body.bookingNumber, "Booking number", 100),
+
+        bookingNumber: optionalText(
+          body.bookingNumber,
+          "Booking number",
+          100
+        ),
+
         containerNumber: optionalText(
           body.containerNumber,
           "Container number",
           100
         ),
+
         etd,
         eta,
-               grossWeightKg: preparedCargo
+
+        grossWeightKg: preparedCargo
           ? preparedCargo.totals.grossWeightKg
           : grossWeightKg,
+
         volumeCbm: preparedCargo
           ? preparedCargo.totals.volumeCbm
           : volumeCbm,
-        volumetricFactor: preparedCargo
-          ? preparedCargo.totals.volumetricFactor
-          : volumetricFactor,
-        volumetricWeightKg: preparedCargo
-          ? preparedCargo.totals.volumetricWeightKg
-          : volumetricWeightKg,
-        chargeableWeightKg: preparedCargo
-          ? preparedCargo.totals.chargeableWeightKg
-          : chargeableWeightKg,
-        revenue: validAmount(body.revenue, "Revenue"),
-        cost: validAmount(body.cost, "Cost"),
-        currency,
-        notes: optionalText(body.notes, "Notes", 2000),
-      };
 
-      const service = await prisma.$transaction(async (tx) => {
+        volumetricFactor,
+        volumetricWeightKg,
+        chargeableWeightKg,
+
+        revenue: validAmount(
+          body.revenue,
+          "Revenue"
+        ),
+
+        cost: validAmount(
+          body.cost,
+          "Cost"
+        ),
+
+        currency,
+
+        notes: optionalText(
+          body.notes,
+          "Notes",
+          2000
+        ),
+      };
+    } catch (error) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: 400 }
+      );
+    }
+
+    // Create service, status history, and cargo records atomically.
+    const service = await prisma.$transaction(
+      async (tx) => {
         const created = await tx.operationService.create({
           data: serviceData,
         });
@@ -394,7 +559,7 @@ export async function POST(request, { params }) {
           },
         });
 
-                if (preparedCargo) {
+        if (preparedCargo) {
           await persistCargoPackages(
             tx,
             created.id,
@@ -413,6 +578,7 @@ export async function POST(request, { params }) {
                 companyTypes: true,
               },
             },
+
             agentCompany: {
               select: {
                 id: true,
@@ -421,36 +587,55 @@ export async function POST(request, { params }) {
                 companyTypes: true,
               },
             },
+
             assignedTo: {
-              select: { id: true, name: true, email: true },
+              select: {
+                id: true,
+                name: true,
+                email: true,
+              },
             },
+
             statusHistory: {
               include: {
                 changedBy: {
-                  select: { id: true, name: true },
+                  select: {
+                    id: true,
+                    name: true,
+                  },
                 },
               },
-              orderBy: { changedAt: "desc" },
+              orderBy: {
+                changedAt: "desc",
+              },
+            },
+
+            cargoPackages: {
+              orderBy: {
+                createdAt: "asc",
+              },
             },
           },
         });
-      });
+      },
+      {
+        maxWait: 10000,
+        timeout: 15000,
+      }
+    );
 
-      return NextResponse.json(
-        {
-          message: "Service added successfully.",
-          service,
-        },
-        { status: 201 }
-      );
-    } catch (error) {
-      return NextResponse.json(
-        { error: error.message },
-        { status: 400 }
-      );
-    }
+    return NextResponse.json(
+      {
+        message: "Service added successfully.",
+        service,
+      },
+      { status: 201 }
+    );
   } catch (error) {
-    console.error("POST operation service error:", error);
+    console.error(
+      "POST operation service error:",
+      error
+    );
 
     return NextResponse.json(
       { error: "Failed to add service." },
