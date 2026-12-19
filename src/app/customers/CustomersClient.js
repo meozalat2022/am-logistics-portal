@@ -122,10 +122,10 @@ export default function CustomersClient() {
                 />
                 <input
                   type="text"
-                  placeholder="Search customers..."
+                  placeholder="Search by ID, company or contact..."
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  className="w-full rounded-lg border border-slate-200 py-2.5 pl-10 pr-3 text-sm outline-none transition focus:border-[#062F5B] sm:w-64"
+                  className="w-full rounded-lg border border-slate-200 py-2.5 pl-10 pr-3 text-sm outline-none transition focus:border-[#062F5B] sm:w-72"
                 />
               </div>
 
@@ -181,9 +181,12 @@ export default function CustomersClient() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[850px] text-left">
+              <table className="w-full min-w-[1050px] text-left">
                 <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-400">
                   <tr>
+                    <th className="whitespace-nowrap px-5 py-4 font-semibold">
+                      Customer ID
+                    </th>
                     <th className="px-5 py-4 font-semibold">Company</th>
                     <th className="px-5 py-4 font-semibold">Primary Contact</th>
                     <th className="px-5 py-4 font-semibold">Contact Details</th>
@@ -204,6 +207,14 @@ export default function CustomersClient() {
                         key={customer.id}
                         className="transition hover:bg-slate-50/70"
                       >
+                        {/* Customer ID */}
+                        <td className="whitespace-nowrap px-5 py-4">
+                          <span className="inline-flex rounded-lg border border-blue-100 bg-blue-50 px-3 py-1.5 font-mono text-xs font-semibold text-[#062F5B]">
+                            {customer.companyCode || "—"}
+                          </span>
+                        </td>
+
+                        {/* Company */}
                         <td className="px-5 py-4">
                           <div className="flex items-center gap-3">
                             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#062F5B]">
@@ -221,6 +232,7 @@ export default function CustomersClient() {
                           </div>
                         </td>
 
+                        {/* Primary Contact */}
                         <td className="px-5 py-4">
                           {primaryContact ? (
                             <>
@@ -238,6 +250,7 @@ export default function CustomersClient() {
                           )}
                         </td>
 
+                        {/* Contact Details */}
                         <td className="px-5 py-4">
                           {primaryContact?.email && (
                             <p className="mb-1 flex items-center gap-2 text-xs text-slate-500">
@@ -259,12 +272,14 @@ export default function CustomersClient() {
                             )}
                         </td>
 
+                        {/* Operations */}
                         <td className="px-5 py-4">
                           <span className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">
                             {customer._count?.operations || 0}
                           </span>
                         </td>
 
+                        {/* Status */}
                         <td className="px-5 py-4">
                           <span
                             className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
@@ -277,6 +292,7 @@ export default function CustomersClient() {
                           </span>
                         </td>
 
+                        {/* Action */}
                         <td className="px-5 py-4">
                           <Link
                             href={`/customers/${customer.id}`}

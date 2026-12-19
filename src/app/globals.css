@@ -50,3 +50,50 @@ body {
   border-color: #062f5b;
   box-shadow: 0 0 0 3px rgba(6, 47, 91, 0.08);
 }
+
+/* Quotation PDF / Print Styles */
+
+@page {
+  size: A4;
+  margin: 0;
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  body {
+    margin: 0 !important;
+  }
+
+  .quotation-document {
+    width: 210mm;
+    min-height: 297mm;
+    margin: 0 auto;
+    padding: 15mm;
+    box-shadow: none !important;
+  }
+
+  .print\:hidden {
+    display: none !important;
+  }
+
+  table {
+    page-break-inside: auto;
+  }
+
+  tr {
+    page-break-inside: avoid;
+    page-break-after: auto;
+  }
+
+  section,
+  header,
+  footer {
+    page-break-inside: avoid;
+  }
+}

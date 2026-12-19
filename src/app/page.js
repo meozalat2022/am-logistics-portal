@@ -75,11 +75,12 @@ const navigation = [
     href: "/company-directory/carriers",
     roles: ["SUPER_ADMIN", "OPERATIONS_SPECIALIST"],
   },
-  {
-    label: "Quotations",
-    icon: FileText,
-    href: "#",
-  },
+{
+  label: "Quotations",
+  icon: FileText,
+  href: "/quotations",
+  roles: ["SUPER_ADMIN", "SALES_EXECUTIVE", "OPERATIONS_SPECIALIST", "FINANCE"],
+},
   {
     label: "Documents",
     icon: FolderOpen,

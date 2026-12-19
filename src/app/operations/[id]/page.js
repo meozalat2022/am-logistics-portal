@@ -164,7 +164,17 @@ export default async function OperationDetailsPage({ params }) {
   );
 
   return (
+    
     <main className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+          <div>
+      <a
+        href="/operations"
+        className="inline-flex items-center gap-2 text-sm font-medium text-[#062F5B] hover:text-[#F97808] hover:underline"
+      >
+        <span aria-hidden="true">←</span>
+        Back to Operations
+      </a>
+    </div>
       <OperationManagement
         operation={{
           ...operation,
@@ -223,12 +233,7 @@ export default async function OperationDetailsPage({ params }) {
       <AgentInteractionPanel operationId={operation.id} />
 
       <div>
-        <a
-          href="/operations"
-          className="text-sm font-medium text-[#062F5B] hover:underline"
-        >
-          ← Back to Operations
-        </a>
+      
 
         <h1 className="mt-4 text-2xl font-bold text-[#062F5B]">
           {operation.reference}
@@ -849,5 +854,6 @@ export default async function OperationDetailsPage({ params }) {
         </div>
       </div>
     </main>
+    
   );
 }

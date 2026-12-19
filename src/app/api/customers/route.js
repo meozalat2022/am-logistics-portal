@@ -10,6 +10,8 @@ const allowedRoles = [
   "SALES_EXECUTIVE",
 ];
 
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export async function GET(request) {
   request.headers.get("cookie");
 
@@ -125,6 +127,7 @@ export async function POST(request) {
     }
 
     const body = await request.json();
+
     const companyName =
       typeof body.companyName === "string"
         ? body.companyName.trim()
@@ -144,23 +147,100 @@ export async function POST(request) {
       );
     }
 
-    const contacts = body.contacts.map((contact) => ({
-      fullName: contact.fullName?.trim(),
-      jobTitle: contact.jobTitle?.trim() || null,
-      department: contact.department?.trim() || null,
-      email: contact.email?.trim().toLowerCase() || null,
-      phone: contact.phone?.trim() || null,
-      mobile: contact.mobile?.trim() || null,
-      whatsapp: contact.whatsapp?.trim() || null,
-      notes: contact.notes?.trim() || null,
-      isPrimary: Boolean(contact.isPrimary),
-    }));
+    const contacts = [];
 
-    if (contacts.some((contact) => !contact.fullName)) {
-      return NextResponse.json(
-        { message: "Every contact must have a full name" },
-        { status: 400 }
-      );
+    for (let i = 0; i < body.contacts.length; i++) {
+      const contact = body.contacts[i] || {};
+      const contactNumber = i + 1;
+
+      const fullName =
+        typeof contact.fullName === "string"
+          ? contact.fullName.trim()
+          : "";
+
+      const jobTitle =
+        typeof contact.jobTitle === "string"
+          ? contact.jobTitle.trim()
+          : "";
+
+      const email =
+        typeof contact.email === "string"
+          ? contact.email.trim().toLowerCase()
+          : "";
+
+      const mobile =
+        typeof contact.mobile === "string"
+          ? contact.mobile.trim()
+          : "";
+
+      if (!fullName) {
+        return NextResponse.json(
+          {
+            message: `Contact Person ${contactNumber}: Full Name is required.`,
+          },
+          { status: 400 }
+        );
+      }
+
+      if (!jobTitle) {
+        return NextResponse.json(
+          {
+            message: `Contact Person ${contactNumber}: Job Title is required.`,
+          },
+          { status: 400 }
+        );
+      }
+
+      if (!email) {
+        return NextResponse.json(
+          {
+            message: `Contact Person ${contactNumber}: Email is required.`,
+          },
+          { status: 400 }
+        );
+      }
+
+      if (!emailPattern.test(email)) {
+        return NextResponse.json(
+          {
+            message: `Contact Person ${contactNumber}: Please enter a valid email address.`,
+          },
+          { status: 400 }
+        );
+      }
+
+      if (!mobile) {
+        return NextResponse.json(
+          {
+            message: `Contact Person ${contactNumber}: Mobile Number is required.`,
+          },
+          { status: 400 }
+        );
+      }
+
+      contacts.push({
+        fullName,
+        jobTitle,
+        department:
+          typeof contact.department === "string"
+            ? contact.department.trim() || null
+            : null,
+        email,
+        phone:
+          typeof contact.phone === "string"
+            ? contact.phone.trim() || null
+            : null,
+        mobile,
+        whatsapp:
+          typeof contact.whatsapp === "string"
+            ? contact.whatsapp.trim() || null
+            : null,
+        notes:
+          typeof contact.notes === "string"
+            ? contact.notes.trim() || null
+            : null,
+        isPrimary: Boolean(contact.isPrimary),
+      });
     }
 
     const primaryContacts = contacts.filter(
@@ -182,11 +262,26 @@ export async function POST(request) {
       data: {
         companyTypes: ["CUSTOMER"],
         companyName,
-        address: body.address?.trim() || null,
-        country: body.country?.trim() || null,
-        taxNumber: body.taxNumber?.trim() || null,
-        website: body.website?.trim() || null,
-        notes: body.notes?.trim() || null,
+        address:
+          typeof body.address === "string"
+            ? body.address.trim() || null
+            : null,
+        country:
+          typeof body.country === "string"
+            ? body.country.trim() || null
+            : null,
+        taxNumber:
+          typeof body.taxNumber === "string"
+            ? body.taxNumber.trim() || null
+            : null,
+        website:
+          typeof body.website === "string"
+            ? body.website.trim() || null
+            : null,
+        notes:
+          typeof body.notes === "string"
+            ? body.notes.trim() || null
+            : null,
         contacts: {
           create: contacts,
         },

@@ -10,6 +10,8 @@ const allowedRoles = [
   "SALES_EXECUTIVE",
 ];
 
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 function clean(value) {
   return typeof value === "string" ? value.trim() : "";
 }
@@ -141,25 +143,76 @@ export async function PUT(request, { params }) {
       );
     }
 
-    const contacts = body.contacts.map((contact) => ({
-      id: clean(contact.id) || null,
-      fullName: clean(contact.fullName),
-      jobTitle: clean(contact.jobTitle) || null,
-      department: clean(contact.department) || null,
-      email: clean(contact.email).toLowerCase() || null,
-      phone: clean(contact.phone) || null,
-      mobile: clean(contact.mobile) || null,
-      whatsapp: clean(contact.whatsapp) || null,
-      notes: clean(contact.notes) || null,
-      isActive: contact.isActive !== false,
-      isPrimary: Boolean(contact.isPrimary),
-    }));
+    const contacts = body.contacts.map((contact) => {
+      const item = contact && typeof contact === "object" ? contact : {};
 
-    if (contacts.some((contact) => !contact.fullName)) {
-      return NextResponse.json(
-        { message: "Every contact must have a full name" },
-        { status: 400 }
-      );
+      return {
+        id: clean(item.id) || null,
+        fullName: clean(item.fullName),
+        jobTitle: clean(item.jobTitle),
+        department: clean(item.department) || null,
+        email: clean(item.email).toLowerCase(),
+        phone: clean(item.phone) || null,
+        mobile: clean(item.mobile),
+        whatsapp: clean(item.whatsapp) || null,
+        notes: clean(item.notes) || null,
+        isActive: item.isActive !== false,
+        isPrimary: Boolean(item.isPrimary),
+      };
+    });
+
+    // Validate mandatory fields for active contacts.
+    for (let i = 0; i < contacts.length; i++) {
+      const contact = contacts[i];
+      const contactNumber = i + 1;
+
+      if (!contact.fullName) {
+        return NextResponse.json(
+          {
+            message: `Contact Person ${contactNumber}: Full Name is required.`,
+          },
+          { status: 400 }
+        );
+      }
+
+      if (contact.isActive && !contact.jobTitle) {
+        return NextResponse.json(
+          {
+            message: `Contact Person ${contactNumber}: Job Title is required.`,
+          },
+          { status: 400 }
+        );
+      }
+
+      if (contact.isActive && !contact.email) {
+        return NextResponse.json(
+          {
+            message: `Contact Person ${contactNumber}: Email is required.`,
+          },
+          { status: 400 }
+        );
+      }
+
+      if (
+        contact.isActive &&
+        !emailPattern.test(contact.email)
+      ) {
+        return NextResponse.json(
+          {
+            message: `Contact Person ${contactNumber}: Please enter a valid email address.`,
+          },
+          { status: 400 }
+        );
+      }
+
+      if (contact.isActive && !contact.mobile) {
+        return NextResponse.json(
+          {
+            message: `Contact Person ${contactNumber}: Mobile Number is required.`,
+          },
+          { status: 400 }
+        );
+      }
     }
 
     const activeContacts = contacts.filter(

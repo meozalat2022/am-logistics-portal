@@ -97,14 +97,51 @@ export default function NewCustomerClient() {
       return;
     }
 
-    if (!contacts.some((contact) => contact.fullName.trim())) {
-      setError("Please enter at least one contact person.");
+    if (contacts.length === 0) {
+      setError("Please add at least one contact person.");
       return;
     }
 
-    if (contacts.some((contact) => !contact.fullName.trim())) {
-      setError("Please complete the full name of every contact or remove the empty contact.");
-      return;
+    for (let i = 0; i < contacts.length; i++) {
+      const contact = contacts[i];
+      const contactNumber = i + 1;
+
+      if (!contact.fullName.trim()) {
+        setError(
+          `Contact Person ${contactNumber}: Full Name is required.`
+        );
+        return;
+      }
+
+      if (!contact.jobTitle.trim()) {
+        setError(
+          `Contact Person ${contactNumber}: Job Title is required.`
+        );
+        return;
+      }
+
+      if (!contact.email.trim()) {
+        setError(
+          `Contact Person ${contactNumber}: Email is required.`
+        );
+        return;
+      }
+
+      const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+      if (!emailPattern.test(contact.email.trim())) {
+        setError(
+          `Contact Person ${contactNumber}: Please enter a valid email address.`
+        );
+        return;
+      }
+
+      if (!contact.mobile.trim()) {
+        setError(
+          `Contact Person ${contactNumber}: Mobile Number is required.`
+        );
+        return;
+      }
     }
 
     setLoading(true);
@@ -169,6 +206,7 @@ export default function NewCustomerClient() {
               <div className="rounded-xl bg-blue-50 p-2.5 text-[#062F5B]">
                 <Building2 size={20} />
               </div>
+
               <div>
                 <h2 className="font-bold text-slate-800">
                   Company Information
@@ -254,6 +292,7 @@ export default function NewCustomerClient() {
                 <div className="rounded-xl bg-orange-50 p-2.5 text-[#F97808]">
                   <UserRound size={20} />
                 </div>
+
                 <div>
                   <h2 className="font-bold text-slate-800">
                     Contact Persons
@@ -336,9 +375,10 @@ export default function NewCustomerClient() {
                       />
                     </Field>
 
-                    <Field label="Job Title">
+                    <Field label="Job Title" required>
                       <input
                         type="text"
+                        required
                         value={contact.jobTitle}
                         onChange={(e) =>
                           updateContact(index, "jobTitle", e.target.value)
@@ -360,9 +400,10 @@ export default function NewCustomerClient() {
                       />
                     </Field>
 
-                    <Field label="Email">
+                    <Field label="Email" required>
                       <input
                         type="email"
+                        required
                         value={contact.email}
                         onChange={(e) =>
                           updateContact(index, "email", e.target.value)
@@ -384,9 +425,10 @@ export default function NewCustomerClient() {
                       />
                     </Field>
 
-                    <Field label="Mobile">
+                    <Field label="Mobile" required>
                       <input
                         type="tel"
+                        required
                         value={contact.mobile}
                         onChange={(e) =>
                           updateContact(index, "mobile", e.target.value)
@@ -427,7 +469,10 @@ export default function NewCustomerClient() {
 
           {/* Error */}
           {error && (
-            <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            <div
+              role="alert"
+              className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+            >
               {error}
             </div>
           )}

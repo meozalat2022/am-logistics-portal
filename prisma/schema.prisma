@@ -1,3 +1,4 @@
+
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
@@ -6,6 +7,10 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+// ============================================================
+// ENUMS
+// ============================================================
 
 enum UserRole {
   SUPER_ADMIN
@@ -93,6 +98,42 @@ enum AgentInteractionPromptStatus {
   EVALUATED
 }
 
+// Quotation workflow
+enum QuotationStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  ISSUED
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  SUPERSEDED
+  CANCELLED
+}
+
+enum QuotationApprovalDecision {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum QuotationApprover {
+  CEO
+  COO
+}
+
+enum QuotationAcceptanceMethod {
+  EMAIL
+  SIGNED_DOCUMENT
+  CUSTOMER_PORTAL
+  WHATSAPP
+  OTHER
+}
+
+// ============================================================
+// USER
+// ============================================================
+
 model User {
   id        String   @id @default(cuid())
   name      String
@@ -105,12 +146,22 @@ model User {
 
   operationsCreated        Operation[]            @relation("OperationCreator")
   assignedServices         OperationService[]     @relation("ServiceAssignee")
-  serviceStatusChanges     ServiceStatusHistory[] @relation("ServiceStatusChanger") 
-  operationStatusChanges OperationStatusHistory[] @relation("OperationStatusChanger")
+  serviceStatusChanges     ServiceStatusHistory[] @relation("ServiceStatusChanger")
+  operationStatusChanges  OperationStatusHistory[] @relation("OperationStatusChanger")
   crmActivities            CRMActivity[]          @relation("CRMActivityCreator")
   agentEvaluationsCreated  AgentEvaluation[]      @relation("AgentEvaluationCreator")
   agentInteractionsCreated AgentInteraction[]     @relation("AgentInteractionCreator")
+
+  quotationsCreated        Quotation[]             @relation("QuotationCreator")
+  quotationApprovalsAssigned QuotationApproval[]   @relation("QuotationApprovalAssignee")
+  quotationApprovalsDecided  QuotationApproval[]   @relation("QuotationApprovalDecider")
+  quotationAcceptancesRecorded QuotationAcceptance[] @relation("QuotationAcceptanceRecorder")
+  quotationRejectionsRecorded QuotationRejection[] @relation("QuotationRejectionRecorder")
 }
+
+// ============================================================
+// COMPANY MASTER
+// ============================================================
 
 model Company {
   id           String        @id @default(cuid())
@@ -135,8 +186,14 @@ model Company {
   agentEvaluations         AgentEvaluation[]  @relation("AgentEvaluations")
   agentInteractions        AgentInteraction[] @relation("AgentInteractions")
 
+  quotations Quotation[]
+
   @@map("Customer")
 }
+
+// ============================================================
+// COMPANY CONTACTS
+// ============================================================
 
 model CompanyContact {
   id         String   @id @default(cuid())
@@ -156,11 +213,16 @@ model CompanyContact {
 
   company       Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
   crmActivities CRMActivity[]
+  quotations    Quotation[]
 
   @@index([companyId], map: "CustomerContact_customerId_idx")
   @@index([email])
   @@map("CustomerContact")
 }
+
+// ============================================================
+// CRM ACTIVITIES
+// ============================================================
 
 model CRMActivity {
   id          String  @id @default(cuid())
@@ -192,11 +254,16 @@ model CRMActivity {
   @@index([activityType])
 }
 
+// ============================================================
+// OPERATIONS
+// ============================================================
+
 model Operation {
   id          String          @id @default(cuid())
   reference   String          @unique @default(dbgenerated("('AML-OP-'::text || lpad(nextval('operation_reference_seq'::regclass)::text, 6, '0'::text))"))
   companyId   String          @map("customerId")
   createdById String
+  sourceQuotationId String?   @unique
   title       String?
   status      OperationStatus @default(OPEN)
   description String?
@@ -206,6 +273,7 @@ model Operation {
 
   company           Company                  @relation(fields: [companyId], references: [id])
   createdBy         User                     @relation("OperationCreator", fields: [createdById], references: [id])
+  sourceQuotation   Quotation?               @relation("QuotationCreatedOperation", fields: [sourceQuotationId], references: [id])
   statusHistory     OperationStatusHistory[]
   services          OperationService[]
   agentEvaluations  AgentEvaluation[]
@@ -216,6 +284,10 @@ model Operation {
   @@index([createdById])
   @@index([createdAt])
 }
+
+// ============================================================
+// OPERATION SERVICES
+// ============================================================
 
 model OperationService {
   id               String        @id @default(cuid())
@@ -233,11 +305,12 @@ model OperationService {
   agent           String?
   bookingNumber   String?
   containerNumber String?
-  // Cargo Measurements
-  grossWeightKg   Decimal? @db.Decimal(12, 3)
-  volumeCbm       Decimal? @db.Decimal(12, 4)
 
-  // Air Freight Calculations
+  // Cargo measurements
+  grossWeightKg Decimal? @db.Decimal(12, 3)
+  volumeCbm     Decimal? @db.Decimal(12, 4)
+
+  // Air freight calculations
   volumetricFactor   Decimal? @db.Decimal(8, 2)
   volumetricWeightKg Decimal? @db.Decimal(12, 3)
   chargeableWeightKg Decimal? @db.Decimal(12, 3)
@@ -273,7 +346,9 @@ model OperationService {
   @@index([eta])
 }
 
-
+// ============================================================
+// CARGO PACKAGES
+// ============================================================
 
 model CargoPackage {
   id        String @id @default(cuid())
@@ -291,11 +366,14 @@ model CargoPackage {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-   service OperationService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  service OperationService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
 
   @@index([serviceId])
 }
 
+// ============================================================
+// SERVICE STATUS HISTORY
+// ============================================================
 
 model ServiceStatusHistory {
   id          String        @id @default(cuid())
@@ -312,6 +390,10 @@ model ServiceStatusHistory {
   @@index([changedAt])
 }
 
+// ============================================================
+// OPERATION STATUS HISTORY
+// ============================================================
+
 model OperationStatusHistory {
   id          String          @id @default(cuid())
   operationId String
@@ -327,6 +409,10 @@ model OperationStatusHistory {
   @@index([changedAt])
   @@index([changedById])
 }
+
+// ============================================================
+// AGENT EVALUATIONS
+// ============================================================
 
 model AgentEvaluation {
   id             String  @id @default(cuid())
@@ -359,6 +445,10 @@ model AgentEvaluation {
   @@index([interactionDate])
 }
 
+// ============================================================
+// AGENT INTERACTIONS
+// ============================================================
+
 model AgentInteraction {
   id             String  @id @default(cuid())
   agentCompanyId String
@@ -389,4 +479,248 @@ model AgentInteraction {
   @@index([interactionType])
   @@index([interactionDate])
   @@index([promptStatus])
+}
+
+// ============================================================
+// QUOTATIONS
+// ============================================================
+
+model Quotation {
+  id        String @id @default(cuid())
+  reference String @unique @default(dbgenerated("('AML-QT-'::text || lpad(nextval('quotation_reference_seq'::regclass)::text, 6, '0'::text))"))
+
+  companyId   String
+  contactId   String?
+  createdById String
+
+  status QuotationStatus @default(DRAFT)
+
+  // Revision lineage
+  revisionRootId      String?
+  previousQuotationId String?
+  revisionNumber      Int     @default(1)
+  revisionReason      String?
+
+  // Validity
+  validityDays Int      @default(7)
+  issuedAt     DateTime?
+  validUntil   DateTime?
+
+  // Financial calculation currency
+  calculationCurrency String @default("USD")
+
+  subtotal        Decimal @default(0) @db.Decimal(18, 2)
+  discountAmount  Decimal @default(0) @db.Decimal(18, 2)
+  taxAmount       Decimal @default(0) @db.Decimal(18, 2)
+  totalAmount     Decimal @default(0) @db.Decimal(18, 2)
+
+  totalCostBase     Decimal @default(0) @db.Decimal(18, 2)
+  totalRevenueBase  Decimal @default(0) @db.Decimal(18, 2)
+  grossProfitBase   Decimal @default(0) @db.Decimal(18, 2)
+  grossProfitMargin Decimal @default(0) @db.Decimal(9, 4)
+
+  // Customer/contact details at quotation creation/issue
+  customerNameSnapshot    String?
+  contactNameSnapshot     String?
+  contactEmailSnapshot    String?
+  customerAddressSnapshot String?
+
+  // Commercial terms
+  paymentTerms  String?
+  customerTerms String?
+  internalNotes String?
+
+  // Audit
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company   Company         @relation(fields: [companyId], references: [id])
+  contact   CompanyContact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  createdBy User            @relation("QuotationCreator", fields: [createdById], references: [id])
+
+  // Revision self-relations
+  revisionRoot Quotation?  @relation("QuotationRevisionRoot", fields: [revisionRootId], references: [id], onDelete: Restrict)
+  revisions    Quotation[] @relation("QuotationRevisionRoot")
+
+  previousQuotation Quotation?  @relation("QuotationPreviousVersion", fields: [previousQuotationId], references: [id], onDelete: Restrict)
+  nextRevisions     Quotation[] @relation("QuotationPreviousVersion")
+
+  items      QuotationItem[]
+  approvals  QuotationApproval[]
+  acceptance QuotationAcceptance? 
+  rejection QuotationRejection?
+  snapshot   QuotationSnapshot?
+
+  // Reverse side of Operation.sourceQuotation
+  createdOperation Operation? @relation("QuotationCreatedOperation")
+
+  @@unique([revisionRootId, revisionNumber])
+  @@index([companyId])
+  @@index([contactId])
+  @@index([createdById])
+  @@index([status])
+  @@index([createdAt])
+  @@index([validUntil])
+  @@index([revisionRootId])
+  @@index([previousQuotationId])
+}
+
+// ============================================================
+// QUOTATION ITEMS
+// ============================================================
+
+model QuotationItem {
+  id          String @id @default(cuid())
+  quotationId String
+
+  sortOrder Int @default(0)
+
+  serviceType   ServiceType
+  transportMode TransportMode @default(NOT_APPLICABLE)
+
+  description String
+
+  origin      String?
+  destination String?
+
+  // Cargo information
+  quantity      Decimal @default(1) @db.Decimal(12, 3)
+  packageType   String?
+  packageCount  Int?
+  grossWeightKg Decimal? @db.Decimal(12, 3)
+  volumeCbm     Decimal? @db.Decimal(12, 4)
+
+  // Original currency values
+  currency       String  @default("USD")
+  unitCost       Decimal @default(0) @db.Decimal(18, 4)
+  unitSellingPrice Decimal @default(0) @db.Decimal(18, 4)
+  totalCost      Decimal @default(0) @db.Decimal(18, 2)
+  totalSellingPrice Decimal @default(0) @db.Decimal(18, 2)
+
+  // Exchange-rate snapshot to quotation calculation currency
+  exchangeRateToCalculationCurrency Decimal @default(1) @db.Decimal(18, 8)
+
+  costInCalculationCurrency    Decimal @default(0) @db.Decimal(18, 2)
+  revenueInCalculationCurrency Decimal @default(0) @db.Decimal(18, 2)
+  grossProfit                  Decimal @default(0) @db.Decimal(18, 2)
+  grossProfitMargin            Decimal @default(0) @db.Decimal(9, 4)
+
+  internalNotes String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  quotation Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+
+  @@index([quotationId])
+  @@index([serviceType])
+}
+
+// ============================================================
+// QUOTATION APPROVALS
+// ============================================================
+
+model QuotationApproval {
+  id          String @id @default(cuid())
+  quotationId String
+
+  requiredApprover QuotationApprover
+  assignedToId     String?
+  decidedById      String?
+
+  decision QuotationApprovalDecision @default(PENDING)
+
+  comments    String?
+  decisionDate DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  quotation Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+
+  assignedTo User? @relation("QuotationApprovalAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  decidedBy  User? @relation("QuotationApprovalDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@unique([quotationId, requiredApprover])
+  @@index([quotationId])
+  @@index([assignedToId])
+  @@index([decidedById])
+  @@index([decision])
+}
+
+// ============================================================
+// QUOTATION ACCEPTANCE
+// ============================================================
+
+model QuotationAcceptance {
+  id          String @id @default(cuid())
+  quotationId String @unique
+
+  acceptedByName  String
+  acceptedByEmail String?
+
+  acceptanceDate DateTime @default(now())
+  acceptanceMethod QuotationAcceptanceMethod
+
+  acceptanceReference String?
+  acceptanceNotes     String?
+
+  recordedById String
+  createdAt    DateTime @default(now())
+
+  quotation Quotation @relation(fields: [quotationId], references: [id], onDelete: Restrict)
+
+  recordedBy User @relation("QuotationAcceptanceRecorder", fields: [recordedById], references: [id])
+
+  @@index([acceptanceDate])
+  @@index([recordedById])
+}
+
+// ============================================================
+// QUOTATION SNAPSHOT
+// Immutable record of the issued quotation content
+// ============================================================
+
+model QuotationSnapshot {
+  id          String @id @default(cuid())
+  quotationId String @unique
+
+  snapshotVersion Int @default(1)
+
+  // Complete issued quotation content
+  snapshotData Json
+
+  generatedAt DateTime @default(now())
+
+  // Optional generated document location
+  pdfUrl String?
+
+  quotation Quotation @relation(fields: [quotationId], references: [id], onDelete: Restrict)
+
+  @@index([generatedAt])
+}
+
+// ============================================================
+// QUOTATION REJECTION
+// ============================================================
+
+model QuotationRejection {
+  id          String @id @default(cuid())
+  quotationId String @unique
+
+  rejectedByName  String
+  rejectedByEmail String?
+
+  rejectionReason String
+  rejectionDate   DateTime @default(now())
+
+  recordedById String
+  createdAt    DateTime @default(now())
+
+  quotation Quotation @relation(fields: [quotationId], references: [id], onDelete: Restrict)
+
+  recordedBy User @relation("QuotationRejectionRecorder", fields: [recordedById], references: [id])
+
+  @@index([rejectionDate])
+  @@index([recordedById])
 }

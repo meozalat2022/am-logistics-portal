@@ -177,9 +177,36 @@ export default function EditCustomerClient({ customerId }) {
       return;
     }
 
-    if (contacts.some((contact) => !contact.fullName.trim())) {
-      setError("Please enter the full name of every contact.");
-      return;
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    for (let i = 0; i < contacts.length; i++) {
+      const contact = contacts[i];
+      const contactNumber = i + 1;
+
+      if (!contact.fullName.trim()) {
+        setError(`Contact Person ${contactNumber}: Full Name is required.`);
+        return;
+      }
+
+      if (!contact.jobTitle.trim()) {
+        setError(`Contact Person ${contactNumber}: Job Title is required.`);
+        return;
+      }
+
+      if (!contact.email.trim()) {
+        setError(`Contact Person ${contactNumber}: Email is required.`);
+        return;
+      }
+
+      if (!emailPattern.test(contact.email.trim())) {
+        setError(`Contact Person ${contactNumber}: Please enter a valid email address.`);
+        return;
+      }
+
+      if (!contact.mobile.trim()) {
+        setError(`Contact Person ${contactNumber}: Mobile Number is required.`);
+        return;
+      }
     }
 
     if (!contacts.some((contact) => contact.isPrimary)) {
@@ -445,6 +472,7 @@ export default function EditCustomerClient({ customerId }) {
 
                     <Field
                       label="Job Title"
+                      required
                       value={contact.jobTitle}
                       onChange={(value) =>
                         updateContact(index, "jobTitle", value)
@@ -464,6 +492,7 @@ export default function EditCustomerClient({ customerId }) {
                     <Field
                       label="Email"
                       type="email"
+                      required
                       value={contact.email}
                       onChange={(value) =>
                         updateContact(index, "email", value)
@@ -482,6 +511,8 @@ export default function EditCustomerClient({ customerId }) {
 
                     <Field
                       label="Mobile"
+                      type="tel"
+                      required
                       value={contact.mobile}
                       onChange={(value) =>
                         updateContact(index, "mobile", value)
