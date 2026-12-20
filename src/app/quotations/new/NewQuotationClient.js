@@ -77,6 +77,110 @@ export default function NewQuotationClient() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
+
+  const [sourceRFQId, setSourceRFQId] = useState("");
+const [sourceRFQ, setSourceRFQ] = useState(null);
+const [sourceRFQLoading, setSourceRFQLoading] = useState(false);
+
+useEffect(() => {
+  const params = new URLSearchParams(window.location.search);
+  const id = params.get("rfqId");
+
+  if (id) {
+    setSourceRFQId(id);
+  }
+}, []);
+
+useEffect(() => {
+  if (!sourceRFQId) return;
+
+  let cancelled = false;
+
+  async function loadSourceRFQ() {
+    setSourceRFQLoading(true);
+    setError("");
+
+    try {
+      const response = await fetch(`/api/rfqs/${sourceRFQId}`, {
+        cache: "no-store",
+        credentials: "include",
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to load source RFQ.");
+      }
+
+      const rfq = data.rfq;
+
+      if (rfq.status !== "READY_FOR_QUOTATION") {
+        throw new Error(
+          "A quotation can only be created from an RFQ with Ready for Quotation status."
+        );
+      }
+
+      const quotationItems = [];
+
+      for (const shipment of rfq.shipments || []) {
+        for (const service of shipment.services || []) {
+          quotationItems.push({
+            ...createEmptyItem(),
+            rfqShipmentServiceId: service.id,
+            serviceType: service.serviceType,
+            transportMode: shipment.transportMode || "NOT_APPLICABLE",
+            description:
+              service.notes ||
+              shipment.cargoDescription ||
+              `${service.serviceType} - ${shipment.origin} to ${shipment.destination}`,
+            origin: shipment.origin || "",
+            destination: shipment.destination || "",
+            quantity: shipment.quantity?.toString() || "1",
+            packageType: shipment.packageType || "",
+            packageCount: shipment.packageCount?.toString() || "",
+            grossWeightKg: shipment.grossWeightKg?.toString() || "",
+            volumeCbm: shipment.volumeCbm?.toString() || "",
+          });
+        }
+      }
+
+      if (quotationItems.length === 0) {
+        throw new Error(
+          "This RFQ has no shipment services available for quotation."
+        );
+      }
+
+      if (!cancelled) {
+        setSourceRFQ(rfq);
+
+        setSelectedCustomer({
+          ...rfq.company,
+          contacts: rfq.contact ? [rfq.contact] : [],
+        });
+
+        setSelectedContactId(rfq.contactId || "");
+
+        setItems(quotationItems);
+        setCustomerDropdownOpen(false);
+      }
+    } catch (err) {
+      if (!cancelled) {
+        setError(err.message || "Unable to load source RFQ.");
+      }
+    } finally {
+      if (!cancelled) {
+        setSourceRFQLoading(false);
+      }
+    }
+  }
+
+  loadSourceRFQ();
+
+  return () => {
+    cancelled = true;
+  };
+}, [sourceRFQId]);
+
   useEffect(() => {
     if (!customerDropdownOpen) return;
 
@@ -195,17 +299,19 @@ export default function NewQuotationClient() {
     );
   }
 
-  function addItem() {
-    setItems((current) => [...current, createEmptyItem()]);
-  }
+function addItem() {
+  if (sourceRFQId) return;
 
-  function removeItem(index) {
-    if (items.length === 1) return;
+  setItems((current) => [...current, createEmptyItem()]);
+}
 
-    setItems((current) =>
-      current.filter((_, itemIndex) => itemIndex !== index)
-    );
-  }
+function removeItem(index) {
+  if (sourceRFQId || items.length === 1) return;
+
+  setItems((current) =>
+    current.filter((_, itemIndex) => itemIndex !== index)
+  );
+}
 
   function validateForm() {
     if (!selectedCustomer) {
@@ -263,34 +369,36 @@ export default function NewQuotationClient() {
       return;
     }
 
-    const payload = {
-      companyId: selectedCustomer.id,
-      contactId: selectedContactId || null,
-      calculationCurrency,
-      paymentTerms: paymentTerms.trim() || null,
-      customerTerms: customerTerms.trim() || null,
-      internalNotes: internalNotes.trim() || null,
-      items: items.map((item) => ({
-        serviceType: item.serviceType,
-        transportMode: item.transportMode,
-        description: item.description.trim(),
-        origin: item.origin.trim() || null,
-        destination: item.destination.trim() || null,
-        quantity: item.quantity,
-        currency: item.currency,
-        unitCost: item.unitCost,
-        unitSellingPrice: item.unitSellingPrice,
-        packageType: item.packageType.trim() || null,
-        packageCount: item.packageCount || null,
-        grossWeightKg: item.grossWeightKg || null,
-        volumeCbm: item.volumeCbm || null,
-        internalNotes: item.internalNotes.trim() || null,
-        exchangeRateToCalculationCurrency:
-          item.currency === calculationCurrency
-            ? "1"
-            : item.exchangeRateToCalculationCurrency,
-      })),
-    };
+  const payload = {
+  rfqId: sourceRFQId || null,
+  companyId: selectedCustomer.id,
+  contactId: selectedContactId || null,
+  calculationCurrency,
+  paymentTerms: paymentTerms.trim() || null,
+  customerTerms: customerTerms.trim() || null,
+  internalNotes: internalNotes.trim() || null,
+  items: items.map((item) => ({
+    rfqShipmentServiceId: item.rfqShipmentServiceId || null,
+    serviceType: item.serviceType,
+    transportMode: item.transportMode,
+    description: item.description.trim(),
+    origin: item.origin.trim() || null,
+    destination: item.destination.trim() || null,
+    quantity: item.quantity,
+    currency: item.currency,
+    unitCost: item.unitCost,
+    unitSellingPrice: item.unitSellingPrice,
+    packageType: item.packageType.trim() || null,
+    packageCount: item.packageCount || null,
+    grossWeightKg: item.grossWeightKg || null,
+    volumeCbm: item.volumeCbm || null,
+    internalNotes: item.internalNotes.trim() || null,
+    exchangeRateToCalculationCurrency:
+      item.currency === calculationCurrency
+        ? "1"
+        : item.exchangeRateToCalculationCurrency,
+  })),
+};
 
     try {
       setSaving(true);
@@ -352,6 +460,43 @@ export default function NewQuotationClient() {
           </p>
         </div>
 
+
+
+{sourceRFQLoading && (
+  <div className="mb-6 flex items-center gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800">
+    <Loader2 size={18} className="animate-spin" />
+    Loading RFQ details and shipment services...
+  </div>
+)}
+
+{sourceRFQ && (
+  <div className="mb-6 rounded-xl border border-blue-200 bg-blue-50 p-5">
+    <div className="flex items-center justify-between gap-3">
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-wide text-blue-600">
+          Source RFQ
+        </p>
+        <h2 className="mt-1 text-lg font-bold text-[#062F5B]">
+          {sourceRFQ.reference}
+        </h2>
+        <p className="mt-1 text-sm text-slate-600">
+          {sourceRFQ.subject || "RFQ shipment requirements"}
+        </p>
+      </div>
+
+      <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700">
+        Ready for Quotation
+      </span>
+    </div>
+
+    <p className="mt-3 text-sm text-slate-600">
+      Customer and shipment services have been loaded from this RFQ.
+      Each RFQ service is represented by a separate quotation line.
+    </p>
+  </div>
+)}
+
+
         {error && (
           <div className="mb-6 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
             <AlertCircle size={19} className="mt-0.5 shrink-0" />
@@ -387,17 +532,21 @@ export default function NewQuotationClient() {
                       </p>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedCustomer(null);
-                        setSelectedContactId("");
-                        setCustomerDropdownOpen(true);
-                      }}
-                      className="text-xs font-semibold text-[#062F5B] hover:text-[#F97808]"
-                    >
-                      Change
-                    </button>
+                    
+
+                    {!sourceRFQId && (
+  <button
+    type="button"
+    onClick={() => {
+      setSelectedCustomer(null);
+      setSelectedContactId("");
+      setCustomerDropdownOpen(true);
+    }}
+    className="text-xs font-semibold text-[#062F5B] hover:text-[#F97808]"
+  >
+    Change
+  </button>
+)}
                   </div>
                 ) : (
                   <div className="relative">
@@ -464,7 +613,7 @@ export default function NewQuotationClient() {
                   onChange={(event) =>
                     setSelectedContactId(event.target.value)
                   }
-                  disabled={!selectedCustomer}
+                  disabled={!selectedCustomer || Boolean(sourceRFQId)}
                   className="w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-[#062F5B] disabled:bg-slate-50 disabled:text-slate-400"
                 >
                   <option value="">No contact selected</option>
@@ -561,7 +710,7 @@ export default function NewQuotationClient() {
                       <button
                         type="button"
                         onClick={() => removeItem(index)}
-                        disabled={items.length === 1}
+                        disabled={sourceRFQId || items.length === 1}
                         title="Remove service"
                         className="rounded-lg p-2 text-slate-400 transition hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-30"
                       >
@@ -573,6 +722,7 @@ export default function NewQuotationClient() {
                       <Field label="Service Type" required>
                         <select
                           value={item.serviceType}
+                          disabled={Boolean(sourceRFQId)}
                           onChange={(event) =>
                             updateItem(
                               index,

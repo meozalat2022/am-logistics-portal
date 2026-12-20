@@ -240,6 +240,36 @@ export async function POST(request, { params }) {
                     },
                 });
 
+                // Update the source RFQ only when the quotation is successfully issued.
+if (quotation.rfqId) {
+    const rfqUpdate = await tx.rFQ.updateMany({
+        where: {
+            id: quotation.rfqId,
+            status: "READY_FOR_QUOTATION",
+        },
+        data: {
+            status: "QUOTED",
+        },
+    });
+
+    // If another quotation has already moved this RFQ to QUOTED,
+    // allow issuance. Any other status must prevent issuance.
+    if (rfqUpdate.count === 0) {
+        const sourceRFQ = await tx.rFQ.findUnique({
+            where: {
+                id: quotation.rfqId,
+            },
+            select: {
+                status: true,
+            },
+        });
+
+        if (sourceRFQ?.status !== "QUOTED") {
+            throw new Error("RFQ_NOT_AVAILABLE_FOR_QUOTATION");
+        }
+    }
+}
+
                 return {
                     reference: quotation.reference,
                     status: "ISSUED",
@@ -319,6 +349,17 @@ export async function POST(request, { params }) {
                 { status: 409 }
             );
         }
+
+
+        if (error.message === "RFQ_NOT_AVAILABLE_FOR_QUOTATION") {
+    return NextResponse.json(
+        {
+            message:
+                "The source RFQ is no longer available for quotation issuance.",
+        },
+        { status: 409 }
+    );
+}
 
         console.error("POST quotation issue error:", error);
 

@@ -676,6 +676,10 @@ export default function RFQDetailsClient({ rfqId, userRole }) {
     const canEditDraft =
         rfq.status === "DRAFT" &&
         (isSales || userRole === "SUPER_ADMIN");
+        const canCreateQuotation =
+    ["SUPER_ADMIN", "SALES_EXECUTIVE"].includes(userRole) &&
+    ["READY_FOR_QUOTATION", "QUOTED"].includes(rfq.status) &&
+    shipments.some((shipment) => (shipment.services || []).length > 0);
 
     const canUploadCustomerEvidence =
         (isSales || userRole === "SUPER_ADMIN") &&
@@ -1263,30 +1267,69 @@ export default function RFQDetailsClient({ rfqId, userRole }) {
                 </section>
             )}
 
-            {/* Quotations */}
-            <Section title="Related Quotations" icon={FileText}>
-                {quotations.length === 0 ? (
-                    <EmptyState>No quotations have been created from this RFQ.</EmptyState>
-                ) : (
-                    <div className="space-y-3">
-                        {quotations.map((quotation) => (
-                            <div
-                                key={quotation.id}
-                                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 p-3"
+         {/* Quotations */}
+<Section
+    title="Related Quotations"
+    icon={FileText}
+    action={
+        canCreateQuotation && (
+            <Link
+                href={`/quotations/new?rfqId=${encodeURIComponent(rfq.id)}`}
+                className="inline-flex items-center gap-2 rounded-lg bg-[#062F5B] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#F97808]"
+            >
+                <Plus size={15} />
+                Create Quotation
+            </Link>
+        )
+    }
+>
+    {quotations.length === 0 ? (
+        <EmptyState>
+            No quotations have been created from this RFQ.
+        </EmptyState>
+    ) : (
+        <div className="space-y-3">
+            {quotations.map((quotation) => (
+                <div
+                    key={quotation.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 p-4"
+                >
+                    <div>
+                        <p className="font-semibold text-[#062F5B]">
+                            {quotation.reference}
+                        </p>
+
+                        <div className="mt-2 flex flex-wrap items-center gap-3">
+                            <span
+                                className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                                    quotation.status === "DRAFT"
+                                        ? "bg-gray-100 text-gray-700"
+                                        : quotation.status === "ISSUED"
+                                        ? "bg-emerald-100 text-emerald-700"
+                                        : "bg-blue-100 text-blue-700"
+                                }`}
                             >
-                                <div>
-                                    <p className="font-semibold text-[#062F5B]">
-                                        {quotation.reference}
-                                    </p>
-                                    <p className="mt-1 text-xs text-gray-500">
-                                        {quotation.status}
-                                    </p>
-                                </div>
-                            </div>
-                        ))}
+                                {quotation.status?.replaceAll("_", " ")}
+                            </span>
+
+                            <span className="text-xs text-gray-500">
+                                Created: {formatDate(quotation.createdAt)}
+                            </span>
+                        </div>
                     </div>
-                )}
-            </Section>
+
+                    <Link
+                        href={`/quotations/${quotation.id}`}
+                        className="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold text-[#062F5B] transition hover:bg-gray-50"
+                    >
+                        <Eye size={15} />
+                        View Quotation
+                    </Link>
+                </div>
+            ))}
+        </div>
+    )}
+</Section>
 
             {/* Status History */}
             <Section title="Status History" icon={History}>
