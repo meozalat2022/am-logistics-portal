@@ -24,6 +24,7 @@ import {
   Globe,
   Truck,
   ClipboardCheck,
+  ClipboardList,
 } from "lucide-react";
 import CRMDashboard from "@/components/CRMDashboard";
 
@@ -34,6 +35,12 @@ const navigation = [
     active: true,
     href: "/",
   },
+  {
+  label: "RFQs",
+  icon: ClipboardList,
+  href: "/rfqs",
+  roles: ["SUPER_ADMIN", "SALES_EXECUTIVE", "OPERATIONS_SPECIALIST"],
+},
   {
     label: "Operations",
     icon: Ship,
