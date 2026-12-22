@@ -1,4 +1,3 @@
-
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
@@ -163,6 +162,30 @@ enum RFQInformationRequestStatus {
   RESOLVED
 }
 
+enum DocumentCategory {
+  CUSTOMER_DOCUMENT
+  COMMERCIAL_DOCUMENT
+  SHIPPING_DOCUMENT
+  CUSTOMS_DOCUMENT
+  FINANCIAL_DOCUMENT
+  LEGAL_DOCUMENT
+  INTERNAL_DOCUMENT
+  OTHER
+}
+
+enum CollectionPaymentMethod {
+  CASH
+  BANK_TRANSFER
+  CHEQUE
+  CARD
+  OTHER
+}
+
+enum CollectionStatus {
+  POSTED
+  VOIDED
+}
+
 // ============================================================
 // USER
 // ============================================================
@@ -177,31 +200,41 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  operationsCreated       Operation[]            @relation("OperationCreator")
-  assignedServices        OperationService[]     @relation("ServiceAssignee")
-  serviceStatusChanges    ServiceStatusHistory[] @relation("ServiceStatusChanger")
-  operationStatusChanges OperationStatusHistory[] @relation("OperationStatusChanger")
-  crmActivities           CRMActivity[]          @relation("CRMActivityCreator")
-  agentEvaluationsCreated AgentEvaluation[]      @relation("AgentEvaluationCreator")
-  agentInteractionsCreated AgentInteraction[]   @relation("AgentInteractionCreator")
+  operationsCreated        Operation[]              @relation("OperationCreator")
+  assignedServices         OperationService[]       @relation("ServiceAssignee")
+  serviceStatusChanges     ServiceStatusHistory[]   @relation("ServiceStatusChanger")
+  operationStatusChanges   OperationStatusHistory[] @relation("OperationStatusChanger")
+  crmActivities            CRMActivity[]            @relation("CRMActivityCreator")
+  agentEvaluationsCreated  AgentEvaluation[]        @relation("AgentEvaluationCreator")
+  agentInteractionsCreated AgentInteraction[]       @relation("AgentInteractionCreator")
 
-  quotationsCreated              Quotation[]           @relation("QuotationCreator")
-  quotationApprovalsAssigned     QuotationApproval[]   @relation("QuotationApprovalAssignee")
-  quotationApprovalsDecided      QuotationApproval[]   @relation("QuotationApprovalDecider")
-  quotationAcceptancesRecorded   QuotationAcceptance[] @relation("QuotationAcceptanceRecorder")
-  quotationRejectionsRecorded    QuotationRejection[]   @relation("QuotationRejectionRecorder")
+  quotationsCreated            Quotation[]               @relation("QuotationCreator")
+  quotationApprovalsAssigned   QuotationApproval[]       @relation("QuotationApprovalAssignee")
+  quotationApprovalsDecided    QuotationApproval[]       @relation("QuotationApprovalDecider")
+  quotationAcceptancesRecorded QuotationAcceptance[]     @relation("QuotationAcceptanceRecorder")
+  quotationRejectionsRecorded  QuotationRejection[]      @relation("QuotationRejectionRecorder")
+  documentsUploaded            Document[]                @relation("DocumentUploader")
+  // Customer Sales Executive Assignments
+  customerSalesAssignments     CustomerSalesAssignment[] @relation("CustomerSalesAssignmentAssignee")
+  customerAssignmentsCreated   CustomerSalesAssignment[] @relation("CustomerSalesAssignmentCreator")
+  customerAssignmentsRemoved   CustomerSalesAssignment[] @relation("CustomerSalesAssignmentRemover")
+
+  operationFinancialsCreated    OperationFinancial[]    @relation("OperationFinancialCreator")
+  operationFinancialsUpdated    OperationFinancial[]    @relation("OperationFinancialUpdater")
+  collectionTransactionsCreated CollectionTransaction[] @relation("CollectionTransactionCreator")
+  collectionTransactionsVoided  CollectionTransaction[] @relation("CollectionTransactionVoider")
 
   // RFQ relations
-  rfqsCreated              RFQ[] @relation("RFQCreator")
-  rfqsAssigned             RFQ[] @relation("RFQAssignee")
-  rfqsClosed               RFQ[] @relation("RFQCloser")
-  rfqStatusChanges         RFQStatusHistory[] @relation("RFQStatusChanger")
-  rfqRevisionsCreated      RFQRevision[] @relation("RFQRevisionCreator")
-  rfqChangesMade           RFQChangeLog[] @relation("RFQChangeActor")
-  rfqInformationRequests   RFQInformationRequest[] @relation("RFQInformationRequester")
-  rfqInformationResponses  RFQInformationRequest[] @relation("RFQInformationResponder")
-  rfqAttachmentsUploaded   RFQAttachment[] @relation("RFQAttachmentUploader")
-  rfqReadReceipts          RFQReadReceipt[] @relation("RFQReadReceiptUser")
+  rfqsCreated             RFQ[]                   @relation("RFQCreator")
+  rfqsAssigned            RFQ[]                   @relation("RFQAssignee")
+  rfqsClosed              RFQ[]                   @relation("RFQCloser")
+  rfqStatusChanges        RFQStatusHistory[]      @relation("RFQStatusChanger")
+  rfqRevisionsCreated     RFQRevision[]           @relation("RFQRevisionCreator")
+  rfqChangesMade          RFQChangeLog[]          @relation("RFQChangeActor")
+  rfqInformationRequests  RFQInformationRequest[] @relation("RFQInformationRequester")
+  rfqInformationResponses RFQInformationRequest[] @relation("RFQInformationResponder")
+  rfqAttachmentsUploaded  RFQAttachment[]         @relation("RFQAttachmentUploader")
+  rfqReadReceipts         RFQReadReceipt[]        @relation("RFQReadReceiptUser")
 }
 
 // ============================================================
@@ -223,16 +256,18 @@ model Company {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  contacts                 CompanyContact[]
-  operations               Operation[]
-  crmActivities            CRMActivity[]
-  operationServices        OperationService[] @relation("AgentOperationServices")
-  carrierOperationServices OperationService[] @relation("CarrierOperationServices")
-  agentEvaluations         AgentEvaluation[]  @relation("AgentEvaluations")
-  agentInteractions        AgentInteraction[] @relation("AgentInteractions")
+  contacts                  CompanyContact[]
+  operations                Operation[]
+  crmActivities             CRMActivity[]
+  operationServices         OperationService[]        @relation("AgentOperationServices")
+  carrierOperationServices  OperationService[]        @relation("CarrierOperationServices")
+  agentEvaluations          AgentEvaluation[]         @relation("AgentEvaluations")
+  agentInteractions         AgentInteraction[]        @relation("AgentInteractions")
+  salesExecutiveAssignments CustomerSalesAssignment[]
+  documentLinks             DocumentCompanyLink[]
 
   quotations Quotation[]
-  rfqs       RFQ[] @relation("RFQCompany")
+  rfqs       RFQ[]       @relation("RFQCompany")
 
   @@map("Customer")
 }
@@ -260,11 +295,38 @@ model CompanyContact {
   company       Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
   crmActivities CRMActivity[]
   quotations    Quotation[]
-  rfqs          RFQ[] @relation("RFQContact")
+  rfqs          RFQ[]         @relation("RFQContact")
 
   @@index([companyId], map: "CustomerContact_customerId_idx")
   @@index([email])
   @@map("CustomerContact")
+}
+
+model CustomerSalesAssignment {
+  id String @id @default(cuid())
+
+  companyId        String
+  salesExecutiveId String
+
+  assignedById String
+  assignedAt   DateTime @default(now())
+
+  unassignedById String?
+  unassignedAt   DateTime?
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  salesExecutive User @relation("CustomerSalesAssignmentAssignee", fields: [salesExecutiveId], references: [id], onDelete: Restrict)
+
+  assignedBy User @relation("CustomerSalesAssignmentCreator", fields: [assignedById], references: [id], onDelete: Restrict)
+
+  unassignedBy User? @relation("CustomerSalesAssignmentRemover", fields: [unassignedById], references: [id], onDelete: SetNull)
+
+  @@index([companyId])
+  @@index([salesExecutiveId])
+  @@index([assignedById])
+  @@index([unassignedById])
+  @@index([unassignedAt])
 }
 
 // ============================================================
@@ -325,6 +387,8 @@ model Operation {
   services          OperationService[]
   agentEvaluations  AgentEvaluation[]
   agentInteractions AgentInteraction[]
+  documentLinks     DocumentOperationLink[]
+  financialRecord   OperationFinancial?
 
   @@index([companyId], map: "Operation_customerId_idx")
   @@index([status])
@@ -391,6 +455,108 @@ model OperationService {
   @@index([assignedToId])
   @@index([etd])
   @@index([eta])
+}
+
+// ============================================================
+// OPERATION FINANCIAL TRACKING
+// ============================================================
+
+model OperationFinancial {
+  id          String @id @default(cuid())
+  operationId String @unique
+
+  // Customer's agreed selling amount, independent of shipment cost.
+  totalAmountDue Decimal @db.Decimal(18, 2)
+  currency       String  @default("USD")
+  notes          String?
+
+  createdById String
+  updatedById String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  operation Operation @relation(fields: [operationId], references: [id], onDelete: Restrict)
+
+  createdBy User  @relation("OperationFinancialCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy User? @relation("OperationFinancialUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  installments PaymentInstallment[]
+  collections  CollectionTransaction[]
+
+  @@index([createdById])
+  @@index([updatedById])
+  @@index([createdAt])
+}
+
+model PaymentInstallment {
+  id                   String @id @default(cuid())
+  operationFinancialId String
+
+  description String?
+  amount      Decimal  @db.Decimal(18, 2)
+  dueDate     DateTime
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  operationFinancial OperationFinancial @relation(fields: [operationFinancialId], references: [id], onDelete: Restrict)
+
+  allocations CollectionAllocation[]
+
+  @@index([operationFinancialId])
+  @@index([dueDate])
+}
+
+model CollectionTransaction {
+  id                   String @id @default(cuid())
+  operationFinancialId String
+
+  amount        Decimal                 @db.Decimal(18, 2)
+  collectedAt   DateTime                @default(now())
+  paymentMethod CollectionPaymentMethod @default(OTHER)
+  reference     String?
+  notes         String?
+
+  status CollectionStatus @default(POSTED)
+
+  createdById String
+  voidedById  String?
+  voidedAt    DateTime?
+  voidReason  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  operationFinancial OperationFinancial @relation(fields: [operationFinancialId], references: [id], onDelete: Restrict)
+
+  createdBy User  @relation("CollectionTransactionCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  voidedBy  User? @relation("CollectionTransactionVoider", fields: [voidedById], references: [id], onDelete: SetNull)
+
+  allocations CollectionAllocation[]
+
+  @@index([operationFinancialId])
+  @@index([collectedAt])
+  @@index([status])
+  @@index([createdById])
+  @@index([voidedById])
+}
+
+model CollectionAllocation {
+  id                      String @id @default(cuid())
+  collectionTransactionId String
+  paymentInstallmentId    String
+
+  amount Decimal @db.Decimal(18, 2)
+
+  createdAt DateTime @default(now())
+
+  collection  CollectionTransaction @relation(fields: [collectionTransactionId], references: [id], onDelete: Restrict)
+  installment PaymentInstallment    @relation(fields: [paymentInstallmentId], references: [id], onDelete: Restrict)
+
+  @@unique([collectionTransactionId, paymentInstallmentId])
+  @@index([collectionTransactionId])
+  @@index([paymentInstallmentId])
 }
 
 // ============================================================
@@ -536,9 +702,9 @@ model RFQ {
   id        String @id @default(cuid())
   reference String @unique @default(dbgenerated("('AML-RFQ-'::text || lpad(nextval('rfq_reference_seq'::regclass)::text, 6, '0'::text))"))
 
-  companyId   String
-  contactId   String
-  createdById String
+  companyId    String
+  contactId    String
+  createdById  String
   assignedToId String?
 
   status RFQStatus @default(DRAFT)
@@ -546,33 +712,34 @@ model RFQ {
   subject           String?
   customerReference String?
 
-  submittedAt               DateTime?
-  lastMeaningfulActivityAt  DateTime @default(now())
+  submittedAt              DateTime?
+  lastMeaningfulActivityAt DateTime  @default(now())
 
-  closedAt       DateTime?
-  closedById     String?
-  closureReason  String?
+  closedAt      DateTime?
+  closedById    String?
+  closureReason String?
 
-  cancelledAt       DateTime?
+  cancelledAt        DateTime?
   cancellationReason String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  company   Company        @relation("RFQCompany", fields: [companyId], references: [id])
-  contact   CompanyContact @relation("RFQContact", fields: [contactId], references: [id])
-  createdBy User           @relation("RFQCreator", fields: [createdById], references: [id])
-  assignedTo User?         @relation("RFQAssignee", fields: [assignedToId], references: [id])
-  closedBy   User?         @relation("RFQCloser", fields: [closedById], references: [id])
+  company       Company           @relation("RFQCompany", fields: [companyId], references: [id])
+  contact       CompanyContact    @relation("RFQContact", fields: [contactId], references: [id])
+  createdBy     User              @relation("RFQCreator", fields: [createdById], references: [id])
+  assignedTo    User?             @relation("RFQAssignee", fields: [assignedToId], references: [id])
+  closedBy      User?             @relation("RFQCloser", fields: [closedById], references: [id])
+  documentLinks DocumentRFQLink[]
 
-  shipments          RFQShipment[]
-  attachments        RFQAttachment[]
-  statusHistory      RFQStatusHistory[]
-  revisions          RFQRevision[]
-  changeLogs         RFQChangeLog[]
+  shipments           RFQShipment[]
+  attachments         RFQAttachment[]
+  statusHistory       RFQStatusHistory[]
+  revisions           RFQRevision[]
+  changeLogs          RFQChangeLog[]
   informationRequests RFQInformationRequest[]
-  readReceipts       RFQReadReceipt[]
-  quotations         Quotation[]
+  readReceipts        RFQReadReceipt[]
+  quotations          Quotation[]
 
   @@index([companyId])
   @@index([contactId])
@@ -602,8 +769,8 @@ model RFQShipment {
   cargoDescription String?
   commodity        String?
 
-  quantity    Decimal? @db.Decimal(12, 3)
-  packageType String?
+  quantity     Decimal? @db.Decimal(12, 3)
+  packageType  String?
   packageCount Int?
 
   grossWeightKg Decimal? @db.Decimal(12, 3)
@@ -613,15 +780,15 @@ model RFQShipment {
   widthCm  Decimal? @db.Decimal(10, 2)
   heightCm Decimal? @db.Decimal(10, 2)
 
-  cargoReadyDate DateTime?
+  cargoReadyDate       DateTime?
   handlingInstructions String?
-  notes String?
+  notes                String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  rfq        RFQ                 @relation(fields: [rfqId], references: [id], onDelete: Cascade)
-  services   RFQShipmentService[]
+  rfq         RFQ                  @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  services    RFQShipmentService[]
   attachments RFQAttachment[]
 
   @@index([rfqId])
@@ -656,14 +823,14 @@ model RFQShipmentService {
 // ============================================================
 
 model RFQAttachment {
-  id      String @id @default(cuid())
-  rfqId   String
-  shipmentId String?
+  id                   String  @id @default(cuid())
+  rfqId                String
+  shipmentId           String?
   informationRequestId String?
 
-  category    RFQAttachmentCategory
+  category     RFQAttachmentCategory
   evidenceType RFQEvidenceType?
-  description String?
+  description  String?
 
   originalFilename String
   storagePath      String @unique
@@ -691,13 +858,13 @@ model RFQAttachment {
 // ============================================================
 
 model RFQStatusHistory {
-  id          String @id @default(cuid())
+  id          String     @id @default(cuid())
   rfqId       String
   oldStatus   RFQStatus?
   newStatus   RFQStatus
   comments    String?
   changedById String
-  changedAt   DateTime @default(now())
+  changedAt   DateTime   @default(now())
 
   rfq       RFQ  @relation(fields: [rfqId], references: [id], onDelete: Cascade)
   changedBy User @relation("RFQStatusChanger", fields: [changedById], references: [id])
@@ -736,8 +903,8 @@ model RFQRevision {
 // ============================================================
 
 model RFQChangeLog {
-  id          String @id @default(cuid())
-  rfqId       String
+  id    String @id @default(cuid())
+  rfqId String
 
   fieldName String
   oldValue  Json?
@@ -772,12 +939,12 @@ model RFQInformationRequest {
 
   status RFQInformationRequestStatus @default(OPEN)
 
-  requestedAt DateTime @default(now())
+  requestedAt DateTime  @default(now())
   respondedAt DateTime?
   resolvedAt  DateTime?
 
-  rfq         RFQ  @relation(fields: [rfqId], references: [id], onDelete: Cascade)
-  requestedBy User @relation("RFQInformationRequester", fields: [requestedById], references: [id])
+  rfq         RFQ   @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  requestedBy User  @relation("RFQInformationRequester", fields: [requestedById], references: [id])
   respondedBy User? @relation("RFQInformationResponder", fields: [respondedById], references: [id])
 
   attachments RFQAttachment[]
@@ -832,17 +999,17 @@ model Quotation {
   revisionReason      String?
 
   // Validity
-  validityDays Int      @default(7)
+  validityDays Int       @default(7)
   issuedAt     DateTime?
   validUntil   DateTime?
 
   // Financial calculation currency
   calculationCurrency String @default("USD")
 
-  subtotal        Decimal @default(0) @db.Decimal(18, 2)
-  discountAmount  Decimal @default(0) @db.Decimal(18, 2)
-  taxAmount       Decimal @default(0) @db.Decimal(18, 2)
-  totalAmount     Decimal @default(0) @db.Decimal(18, 2)
+  subtotal       Decimal @default(0) @db.Decimal(18, 2)
+  discountAmount Decimal @default(0) @db.Decimal(18, 2)
+  taxAmount      Decimal @default(0) @db.Decimal(18, 2)
+  totalAmount    Decimal @default(0) @db.Decimal(18, 2)
 
   totalCostBase     Decimal @default(0) @db.Decimal(18, 2)
   totalRevenueBase  Decimal @default(0) @db.Decimal(18, 2)
@@ -874,8 +1041,9 @@ model Quotation {
   revisionRoot Quotation?  @relation("QuotationRevisionRoot", fields: [revisionRootId], references: [id], onDelete: Restrict)
   revisions    Quotation[] @relation("QuotationRevisionRoot")
 
-  previousQuotation Quotation?  @relation("QuotationPreviousVersion", fields: [previousQuotationId], references: [id], onDelete: Restrict)
-  nextRevisions     Quotation[] @relation("QuotationPreviousVersion")
+  previousQuotation Quotation?              @relation("QuotationPreviousVersion", fields: [previousQuotationId], references: [id], onDelete: Restrict)
+  nextRevisions     Quotation[]             @relation("QuotationPreviousVersion")
+  documentLinks     DocumentQuotationLink[]
 
   items      QuotationItem[]
   approvals  QuotationApproval[]
@@ -899,6 +1067,97 @@ model Quotation {
 }
 
 // ============================================================
+// CENTRAL DOCUMENT REPOSITORY
+// ============================================================
+
+model Document {
+  id String @id @default(cuid())
+
+  title       String
+  description String?
+
+  category DocumentCategory
+
+  originalFilename String
+  storagePath      String @unique
+  mimeType         String
+  sizeBytes        BigInt
+
+  uploadedById String
+
+  isArchived Boolean   @default(false)
+  archivedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  uploadedBy User @relation("DocumentUploader", fields: [uploadedById], references: [id])
+
+  companyLinks   DocumentCompanyLink[]
+  rfqLinks       DocumentRFQLink[]
+  quotationLinks DocumentQuotationLink[]
+  operationLinks DocumentOperationLink[]
+
+  @@index([title])
+  @@index([category])
+  @@index([isArchived])
+  @@index([uploadedById])
+  @@index([createdAt])
+}
+
+model DocumentCompanyLink {
+  documentId String
+  companyId  String
+
+  createdAt DateTime @default(now())
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@id([documentId, companyId])
+  @@index([companyId])
+}
+
+model DocumentRFQLink {
+  documentId String
+  rfqId      String
+
+  createdAt DateTime @default(now())
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  rfq      RFQ      @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+
+  @@id([documentId, rfqId])
+  @@index([rfqId])
+}
+
+model DocumentQuotationLink {
+  documentId  String
+  quotationId String
+
+  createdAt DateTime @default(now())
+
+  document  Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  quotation Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+
+  @@id([documentId, quotationId])
+  @@index([quotationId])
+}
+
+model DocumentOperationLink {
+  documentId  String
+  operationId String
+
+  createdAt DateTime @default(now())
+
+  document  Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  operation Operation @relation(fields: [operationId], references: [id], onDelete: Cascade)
+
+  @@id([documentId, operationId])
+  @@index([operationId])
+}
+
+// ============================================================
 // QUOTATION ITEMS
 // ============================================================
 
@@ -917,17 +1176,17 @@ model QuotationItem {
   destination String?
 
   // Cargo information
-  quantity      Decimal @default(1) @db.Decimal(12, 3)
+  quantity      Decimal  @default(1) @db.Decimal(12, 3)
   packageType   String?
   packageCount  Int?
   grossWeightKg Decimal? @db.Decimal(12, 3)
   volumeCbm     Decimal? @db.Decimal(12, 4)
 
   // Original currency values
-  currency         String  @default("USD")
-  unitCost         Decimal @default(0) @db.Decimal(18, 4)
-  unitSellingPrice Decimal @default(0) @db.Decimal(18, 4)
-  totalCost        Decimal @default(0) @db.Decimal(18, 2)
+  currency          String  @default("USD")
+  unitCost          Decimal @default(0) @db.Decimal(18, 4)
+  unitSellingPrice  Decimal @default(0) @db.Decimal(18, 4)
+  totalCost         Decimal @default(0) @db.Decimal(18, 2)
   totalSellingPrice Decimal @default(0) @db.Decimal(18, 2)
 
   // Exchange-rate snapshot to quotation calculation currency
@@ -956,13 +1215,13 @@ model QuotationItem {
 // ============================================================
 
 model QuotationItemRFQService {
-  id                    String @id @default(cuid())
-  quotationItemId       String
-  rfqShipmentServiceId  String
+  id                   String @id @default(cuid())
+  quotationItemId      String
+  rfqShipmentServiceId String
 
   createdAt DateTime @default(now())
 
-  quotationItem QuotationItem @relation(fields: [quotationItemId], references: [id], onDelete: Cascade)
+  quotationItem      QuotationItem      @relation(fields: [quotationItemId], references: [id], onDelete: Cascade)
   rfqShipmentService RFQShipmentService @relation(fields: [rfqShipmentServiceId], references: [id], onDelete: Restrict)
 
   @@unique([quotationItemId, rfqShipmentServiceId])
@@ -1013,7 +1272,7 @@ model QuotationAcceptance {
   acceptedByName  String
   acceptedByEmail String?
 
-  acceptanceDate   DateTime @default(now())
+  acceptanceDate   DateTime                  @default(now())
   acceptanceMethod QuotationAcceptanceMethod
 
   acceptanceReference String?

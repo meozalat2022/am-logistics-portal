@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { authOptions } from "@/lib/auth";
+import MobileNavigation from "@/components/MobileNavigation";
 import {
   LayoutDashboard,
   Users,
@@ -17,11 +18,9 @@ import {
   Search,
   Bell,
   Plus,
-  Menu,
   Ship,
   Anchor,
   ArrowUpRight,
-  Globe,
   Truck,
   ClipboardCheck,
   ClipboardList,
@@ -36,11 +35,11 @@ const navigation = [
     href: "/",
   },
   {
-  label: "RFQs",
-  icon: ClipboardList,
-  href: "/rfqs",
-  roles: ["SUPER_ADMIN", "SALES_EXECUTIVE", "OPERATIONS_SPECIALIST"],
-},
+    label: "RFQs",
+    icon: ClipboardList,
+    href: "/rfqs",
+    roles: ["SUPER_ADMIN", "SALES_EXECUTIVE", "OPERATIONS_SPECIALIST"],
+  },
   {
     label: "Operations",
     icon: Ship,
@@ -82,16 +81,23 @@ const navigation = [
     href: "/company-directory/carriers",
     roles: ["SUPER_ADMIN", "OPERATIONS_SPECIALIST"],
   },
-{
-  label: "Quotations",
-  icon: FileText,
-  href: "/quotations",
-  roles: ["SUPER_ADMIN", "SALES_EXECUTIVE", "OPERATIONS_SPECIALIST", "FINANCE"],
-},
+  {
+    label: "Quotations",
+    icon: FileText,
+    href: "/quotations",
+    roles: ["SUPER_ADMIN", "SALES_EXECUTIVE", "OPERATIONS_SPECIALIST", "FINANCE"],
+  },
   {
     label: "Documents",
     icon: FolderOpen,
-    href: "#",
+    href: "/documents",
+    roles: [
+      "SUPER_ADMIN",
+      "OPERATIONS_SPECIALIST",
+      "OPERATIONS_MANAGER",
+      "SALES_EXECUTIVE",
+      "FINANCE",
+    ],
   },
   {
     label: "CRM Activities",
@@ -139,11 +145,10 @@ function Sidebar({ userRole }) {
               <Link
                 key={`${item.label}-${index}`}
                 href={item.href}
-                className={`flex items-center gap-3 rounded-lg px-3 py-3 text-[13px] transition ${
-                  item.active
+                className={`flex items-center gap-3 rounded-lg px-3 py-3 text-[13px] transition ${item.active
                     ? "bg-white text-[#062F5B] font-semibold shadow-sm"
                     : "text-blue-100 hover:bg-white/10"
-                }`}
+                  }`}
               >
                 <Icon size={18} />
                 {item.label}
@@ -198,9 +203,15 @@ export default async function Home() {
       <main className="min-w-0 flex-1">
         <header className="sticky top-0 z-10 flex h-[82px] items-center justify-between border-b border-slate-200 bg-white px-5 md:px-8">
           <div className="flex items-center gap-3">
-            <button className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 lg:hidden">
-              <Menu size={22} />
-            </button>
+            <MobileNavigation
+              userRole={userRole}
+              navigation={navigation.map(({ label, href, roles, active }) => ({
+                label,
+                href,
+                roles,
+                active,
+              }))}
+            />
 
             <div>
               <h2 className="text-lg font-bold text-[#062F5B]">

@@ -15,5 +15,10 @@ export default async function CustomerDetailsPage({ params }) {
 
   const { id } = await params;
 
-  return <CustomerDetailsClient customerId={id} />;
+  return (
+    <CustomerDetailsClient
+      customerId={id}
+      userRole={session.user.role}
+    />
+  );
 }

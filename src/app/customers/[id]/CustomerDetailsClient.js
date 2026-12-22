@@ -20,9 +20,9 @@ import {
   CalendarDays,
   Clock,
   Power,
-AlertTriangle,
-CheckCircle2,
-X,
+  AlertTriangle,
+  CheckCircle2,
+  X,
 } from "lucide-react";
 import CRMActivityTimeline from "@/components/CRMActivityTimeline";
 
@@ -79,51 +79,184 @@ function formatDate(value) {
   });
 }
 
-export default function CustomerDetailsClient({ customerId }) {
+export default function CustomerDetailsClient({ customerId, userRole }) {
   const [customer, setCustomer] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [statusUpdating, setStatusUpdating] = useState(false);
-const [showStatusConfirm, setShowStatusConfirm] = useState(false);
-const [statusMessage, setStatusMessage] = useState("");
+  const [showStatusConfirm, setShowStatusConfirm] = useState(false);
+  const [statusMessage, setStatusMessage] = useState("");
+  const canManageSalesAssignments = [
+    "SUPER_ADMIN",
+    "OPERATIONS_MANAGER",
+  ].includes(userRole);
+
+  const [assignments, setAssignments] = useState([]);
+  const [salesExecutives, setSalesExecutives] = useState([]);
+  const [selectedSalesExecutive, setSelectedSalesExecutive] = useState("");
+  const [assignmentsLoading, setAssignmentsLoading] = useState(false);
+  const [assignmentSaving, setAssignmentSaving] = useState(false);
+  const [assignmentError, setAssignmentError] = useState("");
+  const [assignmentMessage, setAssignmentMessage] = useState("");
+
+  async function handleStatusChange() {
+    try {
+      setStatusUpdating(true);
+      setError("");
+      setStatusMessage("");
+
+      const response = await fetch(`/api/customers/${customerId}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          isActive: !customer.isActive,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to update customer status");
+      }
+
+      setCustomer((current) => ({
+        ...current,
+        isActive: data.customer.isActive,
+        updatedAt: data.customer.updatedAt,
+      }));
+
+      setStatusMessage(data.message);
+      setShowStatusConfirm(false);
+    } catch (err) {
+      setError(err.message || "Something went wrong");
+    } finally {
+      setStatusUpdating(false);
+    }
+  }
 
 
-async function handleStatusChange() {
-  try {
-    setStatusUpdating(true);
-    setError("");
-    setStatusMessage("");
+  async function loadSalesAssignments() {
+    try {
+      setAssignmentsLoading(true);
+      setAssignmentError("");
 
-    const response = await fetch(`/api/customers/${customerId}`, {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        isActive: !customer.isActive,
-      }),
-    });
+      const response = await fetch(
+        `/api/customers/${customerId}/sales-assignments`
+      );
 
-    const data = await response.json();
+      const data = await response.json();
 
-    if (!response.ok) {
-      throw new Error(data.message || "Unable to update customer status");
+      if (!response.ok) {
+        throw new Error(
+          data.message || "Unable to load Sales Executive assignments."
+        );
+      }
+
+      setAssignments(data.assignments || []);
+      setSalesExecutives(data.salesExecutives || []);
+    } catch (err) {
+      setAssignmentError(
+        err.message || "Unable to load Sales Executive assignments."
+      );
+    } finally {
+      setAssignmentsLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (canManageSalesAssignments) {
+      loadSalesAssignments();
+    }
+  }, [customerId, canManageSalesAssignments]);
+
+  async function handleAssignSalesExecutive() {
+    if (!selectedSalesExecutive) {
+      setAssignmentError("Please select a Sales Executive.");
+      return;
     }
 
-    setCustomer((current) => ({
-      ...current,
-      isActive: data.customer.isActive,
-      updatedAt: data.customer.updatedAt,
-    }));
+    try {
+      setAssignmentSaving(true);
+      setAssignmentError("");
+      setAssignmentMessage("");
 
-    setStatusMessage(data.message);
-    setShowStatusConfirm(false);
-  } catch (err) {
-    setError(err.message || "Something went wrong");
-  } finally {
-    setStatusUpdating(false);
+      const response = await fetch(
+        `/api/customers/${customerId}/sales-assignments`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            salesExecutiveId: selectedSalesExecutive,
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.message || "Unable to assign Sales Executive."
+        );
+      }
+
+      setSelectedSalesExecutive("");
+      setAssignmentMessage("Sales Executive assigned successfully.");
+
+      await loadSalesAssignments();
+    } catch (err) {
+      setAssignmentError(
+        err.message || "Unable to assign Sales Executive."
+      );
+    } finally {
+      setAssignmentSaving(false);
+    }
   }
-}
+
+  async function handleUnassignSalesExecutive(salesExecutiveId) {
+    const confirmed = window.confirm(
+      "Are you sure you want to remove this Sales Executive assignment?"
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setAssignmentSaving(true);
+      setAssignmentError("");
+      setAssignmentMessage("");
+
+      const response = await fetch(
+        `/api/customers/${customerId}/sales-assignments`,
+        {
+          method: "DELETE",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ salesExecutiveId }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.message || "Unable to remove Sales Executive assignment."
+        );
+      }
+
+      setAssignmentMessage("Sales Executive assignment removed.");
+      await loadSalesAssignments();
+    } catch (err) {
+      setAssignmentError(
+        err.message || "Unable to remove Sales Executive assignment."
+      );
+    } finally {
+      setAssignmentSaving(false);
+    }
+  }
 
 
   useEffect(() => {
@@ -226,11 +359,10 @@ async function handleStatusChange() {
                 </h1>
 
                 <span
-                  className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                    customer.isActive
-                      ? "bg-green-50 text-green-700"
-                      : "bg-slate-100 text-slate-500"
-                  }`}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold ${customer.isActive
+                    ? "bg-green-50 text-green-700"
+                    : "bg-slate-100 text-slate-500"
+                    }`}
                 >
                   {customer.isActive ? "Active" : "Inactive"}
                 </span>
@@ -241,41 +373,40 @@ async function handleStatusChange() {
               </p>
             </div>
 
-           <div className="flex flex-wrap items-center gap-3">
-  <Link
-    href={`/customers/${customer.id}/edit`}
-    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#062F5B] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0a427b]"
-  >
-    <Edit size={16} />
-    Edit Customer
-  </Link>
+            <div className="flex flex-wrap items-center gap-3">
+              <Link
+                href={`/customers/${customer.id}/edit`}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#062F5B] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0a427b]"
+              >
+                <Edit size={16} />
+                Edit Customer
+              </Link>
 
-  <button
-    onClick={() => {
-      setStatusMessage("");
-      setShowStatusConfirm(true);
-    }}
-    disabled={statusUpdating}
-    className={`inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold shadow-sm transition disabled:cursor-not-allowed disabled:opacity-60 ${
-      customer.isActive
-        ? "bg-red-50 text-red-700 hover:bg-red-100"
-        : "bg-green-50 text-green-700 hover:bg-green-100"
-    }`}
-  >
-    <Power size={16} />
-    {customer.isActive ? "Deactivate Customer" : "Activate Customer"}
-  </button>
-</div>
+              <button
+                onClick={() => {
+                  setStatusMessage("");
+                  setShowStatusConfirm(true);
+                }}
+                disabled={statusUpdating}
+                className={`inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold shadow-sm transition disabled:cursor-not-allowed disabled:opacity-60 ${customer.isActive
+                  ? "bg-red-50 text-red-700 hover:bg-red-100"
+                  : "bg-green-50 text-green-700 hover:bg-green-100"
+                  }`}
+              >
+                <Power size={16} />
+                {customer.isActive ? "Deactivate Customer" : "Activate Customer"}
+              </button>
+            </div>
           </div>
         </div>
 
         {/* Summary Cards */}
         <div className="mb-7 grid grid-cols-1 gap-4 sm:grid-cols-3">
           <SummaryCard
-  title="Total Operations"
-  value={customer._count?.operations || 0}
-  icon={<Package size={20} />}
-/>
+            title="Total Operations"
+            value={customer._count?.operations || 0}
+            icon={<Package size={20} />}
+          />
 
           <SummaryCard
             title="Contact Persons"
@@ -399,11 +530,10 @@ async function handleStatusChange() {
               {customer.contacts.map((contact) => (
                 <div
                   key={contact.id}
-                  className={`rounded-xl border p-4 ${
-                    contact.isPrimary
-                      ? "border-orange-200 bg-orange-50/30"
-                      : "border-slate-200 bg-white"
-                  }`}
+                  className={`rounded-xl border p-4 ${contact.isPrimary
+                    ? "border-orange-200 bg-orange-50/30"
+                    : "border-slate-200 bg-white"
+                    }`}
                 >
                   <div className="mb-4 flex items-start justify-between gap-2">
                     <div>
@@ -484,143 +614,289 @@ async function handleStatusChange() {
             </div>
           )}
         </section>
-{/* CRM Activity Timeline */}
-<CRMActivityTimeline customerId={customer.id} />
-        
-{/* Operation History */}
-<section className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-  <SectionHeader
-    icon={<Package size={20} />}
-    title="Operation History"
-    description={`${customer._count?.operations || 0} associated operation(s)`}
-  />
 
-  {!customer.operations || customer.operations.length === 0 ? (
-    <div className="flex min-h-44 flex-col items-center justify-center px-5 text-center">
-      <Package size={28} className="mb-3 text-slate-300" />
-      <h3 className="font-semibold text-slate-700">
-        No operations yet
-      </h3>
-      <p className="mt-2 text-sm text-slate-400">
-        Operations associated with this customer will appear here.
-      </p>
-    </div>
-  ) : (
-    <div className="divide-y divide-slate-100">
-      {customer.operations.map((operation) => (
-        <div key={operation.id} className="p-5">
-          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-            <div>
-              <Link
-                href={`/operations/${operation.id}`}
-                className="font-bold text-[#062F5B] hover:underline"
-              >
-                {operation.reference}
-              </Link>
-              {operation.title && (
-                <p className="mt-1 text-sm text-slate-500">
-                  {operation.title}
-                </p>
+        {/* Sales Executive Assignments */}
+        {canManageSalesAssignments && (
+          <section className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <SectionHeader
+              icon={<Users size={20} />}
+              title="Sales Executive Assignments"
+              description="Manage the Sales Executives assigned to this customer."
+            />
+
+            <div className="space-y-5 p-5">
+              {assignmentError && (
+                <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                  {assignmentError}
+                </div>
               )}
-              <p className="mt-1 text-xs text-slate-400">
-                Created: {formatDate(operation.createdAt)}
+
+              {assignmentMessage && (
+                <div className="rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-700">
+                  {assignmentMessage}
+                </div>
+              )}
+
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <select
+                  value={selectedSalesExecutive}
+                  onChange={(e) => setSelectedSalesExecutive(e.target.value)}
+                  disabled={assignmentSaving || assignmentsLoading}
+                  className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none focus:border-[#062F5B]"
+                >
+                  <option value="">Select a Sales Executive</option>
+                  {salesExecutives.map((executive) => (
+                    <option key={executive.id} value={executive.id}>
+                      {executive.name} ({executive.email})
+                    </option>
+                  ))}
+                </select>
+
+                <button
+                  type="button"
+                  onClick={handleAssignSalesExecutive}
+                  disabled={
+                    !selectedSalesExecutive ||
+                    assignmentSaving ||
+                    assignmentsLoading
+                  }
+                  className="rounded-xl bg-[#062F5B] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#0a427b] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {assignmentSaving ? "Processing..." : "Assign"}
+                </button>
+              </div>
+
+              {assignmentsLoading ? (
+                <div className="flex items-center gap-2 py-5 text-sm text-slate-400">
+                  <Loader2 size={17} className="animate-spin" />
+                  Loading assignments...
+                </div>
+              ) : assignments.length === 0 ? (
+                <div className="rounded-xl bg-slate-50 p-5 text-center text-sm text-slate-400">
+                  No assignment history available for this customer.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[650px] text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400">
+                        <th className="px-3 py-3 font-semibold">Sales Executive</th>
+                        <th className="px-3 py-3 font-semibold">Assigned By</th>
+                        <th className="px-3 py-3 font-semibold">Assigned Date</th>
+                        <th className="px-3 py-3 font-semibold">Status</th>
+                        <th className="px-3 py-3 text-right font-semibold">Action</th>
+                      </tr>
+                    </thead>
+
+                    <tbody className="divide-y divide-slate-100">
+                      {assignments.map((assignment) => {
+                        const isActive = !assignment.unassignedAt;
+
+                        return (
+                          <tr key={assignment.id}>
+                            <td className="px-3 py-4">
+                              <p className="font-semibold text-slate-800">
+                                {assignment.salesExecutive?.name || "—"}
+                              </p>
+                              <p className="mt-1 text-xs text-slate-400">
+                                {assignment.salesExecutive?.email || ""}
+                              </p>
+                            </td>
+
+                            <td className="px-3 py-4 text-slate-600">
+                              {assignment.assignedBy?.name || "—"}
+                            </td>
+
+                            <td className="px-3 py-4 text-slate-600">
+                              {formatDate(assignment.assignedAt)}
+                            </td>
+
+                            <td className="px-3 py-4">
+                              <span
+                                className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                                  isActive
+                                    ? "bg-green-50 text-green-700"
+                                    : "bg-slate-100 text-slate-500"
+                                }`}
+                              >
+                                {isActive ? "Active" : "Unassigned"}
+                              </span>
+
+                              {!isActive && (
+                                <p className="mt-1 text-xs text-slate-400">
+                                  Removed: {formatDate(assignment.unassignedAt)}
+                                </p>
+                              )}
+                            </td>
+
+                            <td className="px-3 py-4 text-right">
+                              {isActive && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleUnassignSalesExecutive(
+                                      assignment.salesExecutiveId
+                                    )
+                                  }
+                                  disabled={assignmentSaving}
+                                  className="text-xs font-semibold text-red-600 hover:text-red-800 disabled:opacity-50"
+                                >
+                                  Unassign
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              <p className="text-xs leading-5 text-slate-400">
+                Assignment history is retained. Removing an assignment does not
+                delete the Sales Executive's previous CRM activities or customer
+                records.
               </p>
             </div>
+          </section>
+        )}
 
-            <span
-              className={`w-fit rounded-full px-3 py-1 text-xs font-semibold ${
-                operationStatusStyles[operation.status] ||
-                "bg-slate-100 text-slate-600"
-              }`}
-            >
-              {operationStatusLabels[operation.status] ||
-                operation.status}
-            </span>
-          </div>
+        {/* CRM Activity Timeline */}
+        <CRMActivityTimeline customerId={customer.id} />
 
-          <div className="mt-4 border-t border-slate-100 pt-4">
-            <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Services ({operation.services?.length || 0})
-            </p>
+        {/* Operation History */}
+        <section className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <SectionHeader
+            icon={<Package size={20} />}
+            title="Operation History"
+            description={`${customer._count?.operations || 0} associated operation(s)`}
+          />
 
-            {!operation.services?.length ? (
-              <p className="text-sm text-slate-400">
-                No active services.
+          {!customer.operations || customer.operations.length === 0 ? (
+            <div className="flex min-h-44 flex-col items-center justify-center px-5 text-center">
+              <Package size={28} className="mb-3 text-slate-300" />
+              <h3 className="font-semibold text-slate-700">
+                No operations yet
+              </h3>
+              <p className="mt-2 text-sm text-slate-400">
+                Operations associated with this customer will appear here.
               </p>
-            ) : (
-              <div className="space-y-3">
-                {operation.services.map((service) => (
-                  <div
-                    key={service.id}
-                    className="rounded-xl border border-slate-100 bg-slate-50 p-4"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-sm font-semibold text-slate-800">
-                        {serviceTypeLabels[service.serviceType] ||
-                          service.serviceType}
-                      </p>
-
-                      <span
-                        className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${
-                          serviceStatusStyles[service.status] ||
-                          "bg-slate-100 text-slate-600"
-                        }`}
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {customer.operations.map((operation) => (
+                <div key={operation.id} className="p-5">
+                  <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                    <div>
+                      <Link
+                        href={`/operations/${operation.id}`}
+                        className="font-bold text-[#062F5B] hover:underline"
                       >
-                        {serviceStatusLabels[service.status] ||
-                          service.status}
-                      </span>
+                        {operation.reference}
+                      </Link>
+                      {operation.title && (
+                        <p className="mt-1 text-sm text-slate-500">
+                          {operation.title}
+                        </p>
+                      )}
+                      <p className="mt-1 text-xs text-slate-400">
+                        Created: {formatDate(operation.createdAt)}
+                      </p>
                     </div>
 
-                    <div className="mt-3 grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
-                      <div>
-                        <p className="text-slate-400">Origin</p>
-                        <p className="mt-1 font-medium text-slate-700">
-                          {service.origin || "—"}
-                        </p>
-                      </div>
-
-                      <div>
-                        <p className="text-slate-400">Destination</p>
-                        <p className="mt-1 font-medium text-slate-700">
-                          {service.destination || "—"}
-                        </p>
-                      </div>
-
-                      <div>
-                        <p className="text-slate-400">ETD</p>
-                        <p className="mt-1 font-medium text-slate-700">
-                          {formatDate(service.etd)}
-                        </p>
-                      </div>
-
-                      <div>
-                        <p className="text-slate-400">ETA</p>
-                        <p className="mt-1 font-medium text-slate-700">
-                          {formatDate(service.eta)}
-                        </p>
-                      </div>
-                    </div>
+                    <span
+                      className={`w-fit rounded-full px-3 py-1 text-xs font-semibold ${operationStatusStyles[operation.status] ||
+                        "bg-slate-100 text-slate-600"
+                        }`}
+                    >
+                      {operationStatusLabels[operation.status] ||
+                        operation.status}
+                    </span>
                   </div>
-                ))}
-              </div>
-            )}
-          </div>
 
-          <div className="mt-4 text-right">
-            <Link
-              href={`/operations/${operation.id}`}
-              className="text-xs font-semibold text-[#062F5B] hover:underline"
-            >
-              View Operation Details →
-            </Link>
-          </div>
-        </div>
-      ))}
-    </div>
-  )}
-</section>
+                  <div className="mt-4 border-t border-slate-100 pt-4">
+                    <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                      Services ({operation.services?.length || 0})
+                    </p>
 
-      
+                    {!operation.services?.length ? (
+                      <p className="text-sm text-slate-400">
+                        No active services.
+                      </p>
+                    ) : (
+                      <div className="space-y-3">
+                        {operation.services.map((service) => (
+                          <div
+                            key={service.id}
+                            className="rounded-xl border border-slate-100 bg-slate-50 p-4"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <p className="text-sm font-semibold text-slate-800">
+                                {serviceTypeLabels[service.serviceType] ||
+                                  service.serviceType}
+                              </p>
+
+                              <span
+                                className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${serviceStatusStyles[service.status] ||
+                                  "bg-slate-100 text-slate-600"
+                                  }`}
+                              >
+                                {serviceStatusLabels[service.status] ||
+                                  service.status}
+                              </span>
+                            </div>
+
+                            <div className="mt-3 grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                              <div>
+                                <p className="text-slate-400">Origin</p>
+                                <p className="mt-1 font-medium text-slate-700">
+                                  {service.origin || "—"}
+                                </p>
+                              </div>
+
+                              <div>
+                                <p className="text-slate-400">Destination</p>
+                                <p className="mt-1 font-medium text-slate-700">
+                                  {service.destination || "—"}
+                                </p>
+                              </div>
+
+                              <div>
+                                <p className="text-slate-400">ETD</p>
+                                <p className="mt-1 font-medium text-slate-700">
+                                  {formatDate(service.etd)}
+                                </p>
+                              </div>
+
+                              <div>
+                                <p className="text-slate-400">ETA</p>
+                                <p className="mt-1 font-medium text-slate-700">
+                                  {formatDate(service.eta)}
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="mt-4 text-right">
+                    <Link
+                      href={`/operations/${operation.id}`}
+                      className="text-xs font-semibold text-[#062F5B] hover:underline"
+                    >
+                      View Operation Details →
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+
 
         {/* Account Information */}
         <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 text-xs text-slate-400 sm:flex-row sm:items-center sm:justify-between">
@@ -630,18 +906,17 @@ async function handleStatusChange() {
           </p>
           <p>Last Updated: {formatDate(customer.updatedAt)}</p>
           <p className="break-all">Customer ID: {customer.id}</p>
-              </div>
+        </div>
       </main>
 
       {showStatusConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
             <div
-              className={`mb-4 flex h-12 w-12 items-center justify-center rounded-xl ${
-                customer.isActive
-                  ? "bg-red-50 text-red-600"
-                  : "bg-green-50 text-green-600"
-              }`}
+              className={`mb-4 flex h-12 w-12 items-center justify-center rounded-xl ${customer.isActive
+                ? "bg-red-50 text-red-600"
+                : "bg-green-50 text-green-600"
+                }`}
             >
               <AlertTriangle size={22} />
             </div>
@@ -653,12 +928,12 @@ async function handleStatusChange() {
             </h2>
 
             <p className="mt-3 text-sm leading-6 text-slate-600">
-              
-{customer.isActive
-  ? "This customer will no longer be available for new operations. Existing customer information, contacts, and operation history will remain intact."
-  : "This customer will become available for new operations again. All existing customer information and operation history will be preserved."}
 
-               </p>
+              {customer.isActive
+                ? "This customer will no longer be available for new operations. Existing customer information, contacts, and operation history will remain intact."
+                : "This customer will become available for new operations again. All existing customer information and operation history will be preserved."}
+
+            </p>
 
             <div className="mt-6 flex justify-end gap-3">
               <button
@@ -673,11 +948,10 @@ async function handleStatusChange() {
               <button
                 onClick={handleStatusChange}
                 disabled={statusUpdating}
-                className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60 ${
-                  customer.isActive
-                    ? "bg-red-600 hover:bg-red-700"
-                    : "bg-green-600 hover:bg-green-700"
-                }`}
+                className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60 ${customer.isActive
+                  ? "bg-red-600 hover:bg-red-700"
+                  : "bg-green-600 hover:bg-green-700"
+                  }`}
               >
                 {statusUpdating ? (
                   <Loader2 size={16} className="animate-spin" />
@@ -698,7 +972,7 @@ async function handleStatusChange() {
     </div>
   );
 
-  
+
 }
 
 function SummaryCard({ title, value, icon }) {
