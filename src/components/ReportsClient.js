@@ -2797,6 +2797,540 @@ function CashCollectionReport({ userRole }) {
 
 
 
+
+function ManagementOverviewReport() {
+    const getCurrentUTCMonth = () => {
+        const now = new Date();
+        const year = now.getUTCFullYear();
+        const month = String(now.getUTCMonth() + 1).padStart(2, "0");
+
+        return {
+            from: `${year}-${month}-01`,
+            to: new Date(Date.UTC(year, now.getUTCMonth() + 1, 0))
+                .toISOString()
+                .slice(0, 10),
+        };
+    };
+
+    const [defaultDates] = useState(getCurrentUTCMonth);
+    const [fromDate, setFromDate] = useState(defaultDates.from);
+    const [toDate, setToDate] = useState(defaultDates.to);
+    const [appliedFilters, setAppliedFilters] = useState(defaultDates);
+
+    const [report, setReport] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
+    useEffect(() => {
+        const controller = new AbortController();
+
+        async function loadReport() {
+            setLoading(true);
+            setError("");
+
+            try {
+                const params = new URLSearchParams({
+                    from: appliedFilters.from,
+                    to: appliedFilters.to,
+                });
+
+                const response = await fetch(
+                    `/api/reports/management-overview?${params.toString()}`,
+                    {
+                        method: "GET",
+                        cache: "no-store",
+                        signal: controller.signal,
+                    }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        data.message ||
+                        data.error ||
+                        "Unable to load Management Overview."
+                    );
+                }
+
+                setReport(data);
+            } catch (err) {
+                if (err.name !== "AbortError") {
+                    setError(err.message || "An unexpected error occurred.");
+                    setReport(null);
+                }
+            } finally {
+                if (!controller.signal.aborted) {
+                    setLoading(false);
+                }
+            }
+        }
+
+        loadReport();
+
+        return () => controller.abort();
+    }, [appliedFilters]);
+
+    const handleApplyFilters = () => {
+        if (!fromDate || !toDate) {
+            setError("Please select both the start date and end date.");
+            return;
+        }
+
+        if (fromDate > toDate) {
+            setError("The start date cannot be later than the end date.");
+            return;
+        }
+
+        setAppliedFilters({
+            from: fromDate,
+            to: toDate,
+        });
+    };
+
+    const handleResetFilters = () => {
+        setFromDate(defaultDates.from);
+        setToDate(defaultDates.to);
+        setAppliedFilters(defaultDates);
+        setError("");
+    };
+
+    const snapshot = report?.snapshot || {};
+    const period = report?.period || {};
+    const financial = period.financial || {};
+    const collections = period.collections || {};
+    const upcoming = snapshot.upcomingShipments || {};
+
+    const statusLabel = (status) =>
+        String(status || "UNKNOWN").replaceAll("_", " ");
+
+    const statusClass = (status) => {
+        const normalized = String(status || "").toUpperCase();
+
+        if (["COMPLETED", "BOOKED"].includes(normalized)) {
+            return "bg-green-50 text-green-700";
+        }
+
+        if (["CANCELLED", "REJECTED"].includes(normalized)) {
+            return "bg-red-50 text-red-700";
+        }
+
+        if (["ON_HOLD", "PENDING"].includes(normalized)) {
+            return "bg-amber-50 text-amber-700";
+        }
+
+        if (["IN_PROGRESS", "OPEN"].includes(normalized)) {
+            return "bg-blue-50 text-blue-700";
+        }
+
+        return "bg-gray-100 text-gray-700";
+    };
+
+    const StatusDistribution = ({ title, items }) => (
+        <section className="rounded-xl border border-gray-200 bg-white">
+            <div className="border-b border-gray-200 px-5 py-4">
+                <h4 className="font-semibold text-gray-900">{title}</h4>
+            </div>
+
+            {!items?.length ? (
+                <div className="p-5">
+                    <EmptyState message="No status data available." />
+                </div>
+            ) : (
+                <div className="divide-y divide-gray-100">
+                    {items.map((item) => (
+                        <div
+                            key={item.status}
+                            className="flex items-center justify-between gap-4 px-5 py-3"
+                        >
+                            <span className="text-sm text-gray-700">
+                                {statusLabel(item.status)}
+                            </span>
+
+                            <span className="rounded-full bg-gray-100 px-3 py-1 text-sm font-semibold text-gray-800">
+                                {item.count}
+                            </span>
+                        </div>
+                    ))}
+                </div>
+            )}
+        </section>
+    );
+
+    return (
+        <div className="space-y-8">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                    <h3 className="text-lg font-semibold text-gray-900">
+                        Management Overview
+                    </h3>
+                    <p className="mt-1 text-sm text-gray-500">
+                        Company-wide business activity, operational status and
+                        financial performance.
+                    </p>
+                </div>
+
+                <span className="inline-flex w-fit rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-[#062F5B]">
+                    Reporting currency: USD
+                </span>
+            </div>
+
+            <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto_auto] lg:items-end">
+                    <div>
+                        <label
+                            htmlFor="management-overview-from"
+                            className="mb-1.5 block text-sm font-medium text-gray-700"
+                        >
+                            From
+                        </label>
+                        <input
+                            id="management-overview-from"
+                            type="date"
+                            value={fromDate}
+                            onChange={(e) => setFromDate(e.target.value)}
+                            className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-[#062F5B] focus:ring-2 focus:ring-blue-100"
+                        />
+                    </div>
+
+                    <div>
+                        <label
+                            htmlFor="management-overview-to"
+                            className="mb-1.5 block text-sm font-medium text-gray-700"
+                        >
+                            To
+                        </label>
+                        <input
+                            id="management-overview-to"
+                            type="date"
+                            value={toDate}
+                            onChange={(e) => setToDate(e.target.value)}
+                            className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-[#062F5B] focus:ring-2 focus:ring-blue-100"
+                        />
+                    </div>
+
+                    <button
+                        type="button"
+                        onClick={handleApplyFilters}
+                        disabled={loading}
+                        className="rounded-lg bg-[#062F5B] px-5 py-2.5 text-sm font-medium text-white transition hover:bg-[#084078] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                        Apply Filters
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={handleResetFilters}
+                        disabled={loading}
+                        className="rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                        Reset
+                    </button>
+                </div>
+            </div>
+
+            {error && (
+                <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                    {error}
+                </div>
+            )}
+
+            {loading ? (
+                <div className="flex min-h-[220px] items-center justify-center">
+                    <div className="text-center">
+                        <div className="mx-auto h-8 w-8 animate-spin rounded-full border-4 border-gray-200 border-t-[#062F5B]" />
+                        <p className="mt-3 text-sm text-gray-500">
+                            Loading Management Overview...
+                        </p>
+                    </div>
+                </div>
+            ) : report ? (
+                <>
+                    <section className="space-y-4">
+                        <div>
+                            <h4 className="font-semibold text-gray-900">
+                                Business Snapshot
+                            </h4>
+                            <p className="mt-1 text-sm text-gray-500">
+                                Current company status, independent of the selected date range.
+                            </p>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                            <SummaryCard
+                                title="Active Customers"
+                                value={snapshot.activeCustomers ?? 0}
+                                description="Currently active customer companies"
+                            />
+
+                            <SummaryCard
+                                title="Total Operations"
+                                value={(snapshot.operationStatusDistribution || [])
+                                    .reduce((sum, item) => sum + item.count, 0)}
+                                description="Operations across all current statuses"
+                            />
+
+                            <SummaryCard
+                                title="Upcoming Shipments"
+                                value={upcoming.total ?? 0}
+                                description="Services awaiting departure or arrival"
+                            />
+
+                            <SummaryCard
+                                title="Upcoming Departures"
+                                value={upcoming.upcomingDepartures ?? 0}
+                                description="Services with ETD today or later"
+                            />
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                            <StatusDistribution
+                                title="Operation Status Distribution"
+                                items={snapshot.operationStatusDistribution}
+                            />
+
+                            <StatusDistribution
+                                title="Service Status Distribution"
+                                items={snapshot.serviceStatusDistribution}
+                            />
+                        </div>
+                    </section>
+
+                    <section className="space-y-4 border-t border-gray-200 pt-8">
+                        <div>
+                            <h4 className="font-semibold text-gray-900">
+                                Activity During Selected Period
+                            </h4>
+                            <p className="mt-1 text-sm text-gray-500">
+                                {appliedFilters.from} to {appliedFilters.to}
+                            </p>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                            <SummaryCard
+                                title="New Customers"
+                                value={period.newCustomers ?? 0}
+                                description="New customer records created"
+                            />
+
+                            <SummaryCard
+                                title="Operations Opened"
+                                value={period.operationsOpened ?? 0}
+                                description="Operations opened, excluding cancelled"
+                            />
+
+                            <SummaryCard
+                                title="RFQs Received"
+                                value={period.rfqsReceived ?? 0}
+                                description="RFQs submitted during the period"
+                            />
+
+                            <SummaryCard
+                                title="Quotations Issued"
+                                value={period.quotationsIssued ?? 0}
+                                description="Quotations issued during the period"
+                            />
+                        </div>
+                    </section>
+
+                    <section className="space-y-4 border-t border-gray-200 pt-8">
+                        <div>
+                            <h4 className="font-semibold text-gray-900">
+                                Financial Performance
+                            </h4>
+                            <p className="mt-1 text-sm text-gray-500">
+                                Actual financial values based on saved USD snapshots.
+                                Collections use the exchange rate for the receipt month.
+                            </p>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                            <SummaryCard
+                                title="Actual Revenue"
+                                value={formatUSD(financial.revenueUSD)}
+                                description="Revenue recognized during the period"
+                            />
+
+                            <SummaryCard
+                                title="Actual Cost"
+                                value={formatUSD(financial.costUSD)}
+                                description="Cost recognized during the period"
+                            />
+
+                            <SummaryCard
+                                title="Actual Gross Profit"
+                                value={formatUSD(financial.grossProfitUSD)}
+                                description="Revenue minus cost"
+                            />
+
+                            <SummaryCard
+                                title="Posted Collections"
+                                value={formatUSD(collections.postedCollectionsUSD)}
+                                description={`${collections.collectionCount ?? 0} posted collections`}
+                            />
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <SummaryCard
+                                title="Incomplete Financial Services"
+                                value={financial.incompleteServiceCount ?? 0}
+                                description="Excluded from actual revenue, cost and GP"
+                            />
+
+                            <SummaryCard
+                                title="Missing Collection Exchange Rates"
+                                value={collections.missingExchangeRateCount ?? 0}
+                                description="Collections excluded from USD totals pending FX rates"
+                            />
+                        </div>
+                    </section>
+
+                    <section className="space-y-4 border-t border-gray-200 pt-8">
+                        <div>
+                            <h4 className="font-semibold text-gray-900">
+                                Monthly Financial Summary
+                            </h4>
+                        </div>
+
+                        {(financial.monthly?.length || collections.monthly?.length) ? (
+                            <div className="overflow-x-auto rounded-xl border border-gray-200">
+                                <table className="w-full min-w-[850px] text-left text-sm">
+                                    <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                                        <tr>
+                                            <th className="px-5 py-3 font-semibold">Month</th>
+                                            <th className="px-5 py-3 text-right font-semibold">Revenue</th>
+                                            <th className="px-5 py-3 text-right font-semibold">Cost</th>
+                                            <th className="px-5 py-3 text-right font-semibold">Gross Profit</th>
+                                            <th className="px-5 py-3 text-right font-semibold">Collections</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-gray-100">
+                                        {Array.from(new Set([
+                                            ...(financial.monthly || []).map((item) => item.month),
+                                            ...(collections.monthly || []).map((item) => item.month),
+                                        ])).sort().map((month) => {
+                                            const financialItem = financial.monthly?.find(
+                                                (item) => item.month === month
+                                            );
+                                            const collectionItem = collections.monthly?.find(
+                                                (item) => item.month === month
+                                            );
+
+                                            return (
+                                                <tr key={month}>
+                                                    <td className="px-5 py-3 font-medium text-gray-900">
+                                                        {month}
+                                                    </td>
+                                                    <td className="px-5 py-3 text-right text-gray-700">
+                                                        {formatUSD(financialItem?.revenueUSD)}
+                                                    </td>
+                                                    <td className="px-5 py-3 text-right text-gray-700">
+                                                        {formatUSD(financialItem?.costUSD)}
+                                                    </td>
+                                                    <td className="px-5 py-3 text-right font-semibold text-[#062F5B]">
+                                                        {formatUSD(financialItem?.grossProfitUSD)}
+                                                    </td>
+                                                    <td className="px-5 py-3 text-right text-gray-700">
+                                                        {formatUSD(collectionItem?.collectionsUSD)}
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+                        ) : (
+                            <EmptyState message="No monthly financial data is available for this period." />
+                        )}
+                    </section>
+
+                    <section className="space-y-4 border-t border-gray-200 pt-8">
+                        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                                <h4 className="font-semibold text-gray-900">
+                                    Upcoming Shipments
+                                </h4>
+                                <p className="mt-1 text-sm text-gray-500">
+                                    Services with a future departure or arrival date.
+                                </p>
+                            </div>
+                            <span className="text-sm font-medium text-gray-600">
+                                {upcoming.upcomingArrivals ?? 0} upcoming arrivals
+                            </span>
+                        </div>
+
+                        {!upcoming.services?.length ? (
+                            <EmptyState message="No upcoming shipments found." />
+                        ) : (
+                            <div className="overflow-x-auto rounded-xl border border-gray-200">
+                                <table className="w-full min-w-[1100px] text-left text-sm">
+                                    <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                                        <tr>
+                                            <th className="px-4 py-3 font-semibold">Operation</th>
+                                            <th className="px-4 py-3 font-semibold">Customer</th>
+                                            <th className="px-4 py-3 font-semibold">Service</th>
+                                            <th className="px-4 py-3 font-semibold">Status</th>
+                                            <th className="px-4 py-3 font-semibold">Origin</th>
+                                            <th className="px-4 py-3 font-semibold">Destination</th>
+                                            <th className="px-4 py-3 font-semibold">ETD</th>
+                                            <th className="px-4 py-3 font-semibold">ETA</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-gray-100">
+                                        {upcoming.services.map((service) => (
+                                            <tr key={service.id} className="hover:bg-gray-50">
+                                                <td className="whitespace-nowrap px-4 py-3 font-medium text-[#062F5B]">
+                                                    {service.operation?.reference || "—"}
+                                                </td>
+                                                <td className="px-4 py-3 text-gray-700">
+                                                    {service.operation?.company?.companyName || "—"}
+                                                </td>
+                                                <td className="whitespace-nowrap px-4 py-3 text-gray-700">
+                                                    {statusLabel(service.serviceType)}
+                                                </td>
+                                                <td className="px-4 py-3">
+                                                    <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${statusClass(service.status)}`}>
+                                                        {statusLabel(service.status)}
+                                                    </span>
+                                                </td>
+                                                <td className="px-4 py-3 text-gray-700">
+                                                    {service.origin || "—"}
+                                                </td>
+                                                <td className="px-4 py-3 text-gray-700">
+                                                    {service.destination || "—"}
+                                                </td>
+                                                <td className="whitespace-nowrap px-4 py-3 text-gray-700">
+                                                    {formatDate(service.etd)}
+                                                </td>
+                                                <td className="whitespace-nowrap px-4 py-3 text-gray-700">
+                                                    {formatDate(service.eta)}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </section>
+
+                    <p className="text-xs leading-5 text-gray-500">
+                        Snapshot metrics show current company status and are not
+                        affected by the selected date range. Period activity and
+                        financial metrics follow the selected dates. Financial
+                        totals exclude incomplete service financial records.
+                        Collections are based on posted transactions and the
+                        exchange rate applicable to their receipt month.
+                        All reporting dates use UTC.
+                    </p>
+                </>
+            ) : null}
+        </div>
+    );
+}
+
+
+
+
 export default function ReportsClient({ userRole }) {
     const sections = REPORT_SECTIONS[userRole] || [];
 
@@ -2868,7 +3402,9 @@ export default function ReportsClient({ userRole }) {
                     <div className="p-5 sm:p-6">
 
 
-                        {activeSection === "sales" ? (
+                        {activeSection === "overview" ? (
+    <ManagementOverviewReport />
+) : activeSection === "sales" ? (
                             <div className="space-y-8">
                                 <NewActiveCustomersReport userRole={userRole} />
 
