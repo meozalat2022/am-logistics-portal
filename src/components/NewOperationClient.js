@@ -40,6 +40,8 @@ function createEmptyService() {
     cargoPackages: [],
     revenue: "",
     cost: "",
+    revenueRecordedAt: "",
+costRecordedAt: "",
     currency: "USD",
     notes: "",
   };
@@ -50,6 +52,10 @@ function createEmptyService() {
 export default function NewOperationClient() {
   const router = useRouter();
   const [customer, setCustomer] = useState(null);
+  const [salesExecutives, setSalesExecutives] = useState([]);
+const [salesExecutiveId, setSalesExecutiveId] = useState("");
+const [salesExecutivesLoading, setSalesExecutivesLoading] = useState(false);
+const [salesExecutivesError, setSalesExecutivesError] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [notes, setNotes] = useState("");
@@ -98,6 +104,70 @@ export default function NewOperationClient() {
     fetchFormData();
   }, []);
 
+
+
+
+useEffect(() => {
+  setSalesExecutiveId("");
+  setSalesExecutives([]);
+  setSalesExecutivesError("");
+
+  if (!customer?.id) {
+    setSalesExecutivesLoading(false);
+    return;
+  }
+
+  let cancelled = false;
+
+  async function fetchSalesExecutives() {
+    setSalesExecutivesLoading(true);
+
+    try {
+     const response = await fetch(
+  "/api/operations/customer-sales-executives",
+  {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      customerId: customer.id,
+    }),
+  }
+);
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.message || "Unable to load Sales Executives."
+        );
+      }
+
+      if (!cancelled) {
+        setSalesExecutives(data.salesExecutives || []);
+      }
+    } catch (error) {
+      if (!cancelled) {
+        setSalesExecutivesError(
+          error.message || "Unable to load Sales Executives."
+        );
+      }
+    } finally {
+      if (!cancelled) {
+        setSalesExecutivesLoading(false);
+      }
+    }
+  }
+
+  fetchSalesExecutives();
+
+  return () => {
+    cancelled = true;
+  };
+}, [customer?.id]);
+
+
   function addService() {
     setServices((current) => [
       ...current,
@@ -129,6 +199,12 @@ export default function NewOperationClient() {
       setFormError("Please select a customer.");
       return;
     }
+
+
+    if (!salesExecutiveId) {
+  setFormError("Please select the responsible Sales Executive.");
+  return;
+}
 
     if (services.length === 0 || services.some((service) => !service.serviceType)) {
       setFormError("Please select a service type for every service.");
@@ -206,6 +282,7 @@ export default function NewOperationClient() {
     try {
       const payload = {
         customerId: customer.id,
+        salesExecutiveId,
         title: title.trim(),
         description: description.trim(),
         notes: notes.trim(),
@@ -230,6 +307,8 @@ export default function NewOperationClient() {
           cargoPackages: service.cargoPackages || [],
           revenue: service.revenue || null,
           cost: service.cost || null,
+          revenueRecordedAt: service.revenueRecordedAt || null,
+costRecordedAt: service.costRecordedAt || null,
           currency: service.currency,
           notes: service.notes,
         })),
@@ -296,6 +375,51 @@ export default function NewOperationClient() {
             value={customer?.id || ""}
             onChange={setCustomer}
           />
+
+
+<div>
+  <label className="mb-2 block text-sm font-medium text-gray-700">
+    Responsible Sales Executive <span className="text-red-500">*</span>
+  </label>
+
+  <select
+    value={salesExecutiveId}
+    onChange={(event) => setSalesExecutiveId(event.target.value)}
+    disabled={!customer?.id || salesExecutivesLoading || salesExecutives.length === 0}
+    className="w-full rounded-lg border border-gray-300 bg-white px-3 py-3 text-sm outline-none focus:border-[#062F5B] disabled:cursor-not-allowed disabled:bg-gray-100"
+  >
+    <option value="">
+      {!customer?.id
+        ? "Select a customer first"
+        : salesExecutivesLoading
+          ? "Loading Sales Executives..."
+          : salesExecutives.length === 0
+            ? "No active Sales Executive assigned"
+            : "Select responsible Sales Executive"}
+    </option>
+
+    {salesExecutives.map((executive) => (
+      <option key={executive.id} value={executive.id}>
+        {executive.name} ({executive.email})
+      </option>
+    ))}
+  </select>
+
+  {salesExecutivesError && (
+    <p className="mt-2 text-xs text-red-600">
+      {salesExecutivesError}
+    </p>
+  )}
+
+  {customer?.id && !salesExecutivesLoading &&
+    !salesExecutivesError && salesExecutives.length === 0 && (
+      <p className="mt-2 text-xs text-amber-700">
+        This customer has no active Sales Executive assignment.
+        Assign one before creating the operation.
+      </p>
+    )}
+</div>
+
 
           <div className="md:col-span-2">
             <label className="mb-2 block text-sm font-medium text-gray-700">

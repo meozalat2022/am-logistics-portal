@@ -178,6 +178,71 @@ function round(value, decimals) {
   );
 }
 
+
+async function prepareFinancialSnapshot({
+  amount,
+  recordedAt,
+  currency,
+  fieldName,
+}) {
+  if (amount === null) {
+    return {
+      recordedAt,
+      exchangeRate: null,
+      amountInUSD: null,
+      appliedAt: null,
+    };
+  }
+
+  if (!recordedAt) {
+    throw new Error(
+      `${fieldName} recording date is required when an amount is entered.`
+    );
+  }
+
+  let exchangeRate;
+
+  if (currency === "USD") {
+    exchangeRate = 1;
+  } else {
+    const year = recordedAt.getUTCFullYear();
+    const month = recordedAt.getUTCMonth() + 1;
+
+    const monthlyRate = await prisma.monthlyExchangeRate.findUnique({
+      where: {
+        currency_year_month: {
+          currency,
+          year,
+          month,
+        },
+      },
+      select: {
+        rateToUSD: true,
+      },
+    });
+
+    if (!monthlyRate) {
+      throw new Error(
+        `Missing exchange rate for ${currency} in ${year}-${String(month).padStart(2, "0")}. Please add the monthly exchange rate first.`
+      );
+    }
+
+    exchangeRate = Number(monthlyRate.rateToUSD);
+  }
+
+  const amountInUSD = Number(
+    (Number(amount) * exchangeRate).toFixed(2)
+  );
+
+  return {
+    recordedAt,
+    exchangeRate: exchangeRate.toFixed(8),
+    amountInUSD: amountInUSD.toFixed(2),
+    appliedAt: new Date(),
+  };
+}
+
+
 export async function POST(request, { params }) {
   request.headers.get("cookie");
 
@@ -346,7 +411,7 @@ export async function POST(request, { params }) {
         }
       }
 
-            if (!supportsCargoMeasurements) {
+      if (!supportsCargoMeasurements) {
         const hasGrossWeight =
           body.grossWeightKg !== undefined &&
           body.grossWeightKg !== null &&
@@ -366,18 +431,18 @@ export async function POST(request, { params }) {
 
       const grossWeightKg = supportsCargoMeasurements
         ? validMeasurement(
-            body.grossWeightKg,
-            "Gross weight",
-            3
-          )
+          body.grossWeightKg,
+          "Gross weight",
+          3
+        )
         : null;
 
       const volumeCbm = supportsCargoMeasurements
         ? validMeasurement(
-            body.volumeCbm,
-            "Volume",
-            4
-          )
+          body.volumeCbm,
+          "Volume",
+          4
+        )
         : null;
 
       let volumetricFactor = null;
@@ -455,6 +520,40 @@ export async function POST(request, { params }) {
         throw new Error("Unsupported currency.");
       }
 
+      const revenueRecordedAt = validDate(
+        body.revenueRecordedAt,
+        "Revenue recording date"
+      );
+
+      const costRecordedAt = validDate(
+        body.costRecordedAt,
+        "Cost recording date"
+      );
+
+      const revenueAmount = validAmount(
+        body.revenue,
+        "Revenue"
+      );
+
+      const costAmount = validAmount(
+        body.cost,
+        "Cost"
+      );
+
+      const revenueSnapshot = await prepareFinancialSnapshot({
+        amount: revenueAmount,
+        recordedAt: revenueRecordedAt,
+        currency,
+        fieldName: "Revenue",
+      });
+
+      const costSnapshot = await prepareFinancialSnapshot({
+        amount: costAmount,
+        recordedAt: costRecordedAt,
+        currency,
+        fieldName: "Cost",
+      });
+
       serviceData = {
         operationId: id,
         serviceType,
@@ -518,15 +617,17 @@ export async function POST(request, { params }) {
         volumetricWeightKg,
         chargeableWeightKg,
 
-        revenue: validAmount(
-          body.revenue,
-          "Revenue"
-        ),
+        revenue: revenueAmount,
+        revenueRecordedAt: revenueSnapshot.recordedAt,
+        revenueExchangeRate: revenueSnapshot.exchangeRate,
+        revenueInUSD: revenueSnapshot.amountInUSD,
+        revenueExchangeRateAppliedAt: revenueSnapshot.appliedAt,
 
-        cost: validAmount(
-          body.cost,
-          "Cost"
-        ),
+        cost: costAmount,
+        costRecordedAt: costSnapshot.recordedAt,
+        costExchangeRate: costSnapshot.exchangeRate,
+        costInUSD: costSnapshot.amountInUSD,
+        costExchangeRateAppliedAt: costSnapshot.appliedAt,
 
         currency,
 

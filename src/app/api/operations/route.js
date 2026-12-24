@@ -101,6 +101,70 @@ function validAmount(value, fieldName) {
     return amount.toFixed(2);
 }
 
+async function prepareFinancialSnapshot({
+    amount,
+    recordedAt,
+    currency,
+    fieldName,
+}) {
+    if (amount === null) {
+        return {
+            recordedAt,
+            exchangeRate: null,
+            amountInUSD: null,
+            appliedAt: null,
+        };
+    }
+
+    if (!recordedAt) {
+        throw new Error(
+            `${fieldName} recording date is required when an amount is entered.`
+        );
+    }
+
+    let exchangeRate;
+
+    if (currency === "USD") {
+        exchangeRate = 1;
+    } else {
+        const year = recordedAt.getUTCFullYear();
+        const month = recordedAt.getUTCMonth() + 1;
+
+        const monthlyRate = await prisma.monthlyExchangeRate.findUnique({
+            where: {
+                currency_year_month: {
+                    currency,
+                    year,
+                    month,
+                },
+            },
+            select: {
+                rateToUSD: true,
+            },
+        });
+
+        if (!monthlyRate) {
+            throw new Error(
+                `Missing exchange rate for ${currency} in ${year}-${String(month).padStart(2, "0")}. Please add the monthly exchange rate first.`
+            );
+        }
+
+        exchangeRate = Number(monthlyRate.rateToUSD);
+    }
+
+    const amountInUSD = Number(
+        (Number(amount) * exchangeRate).toFixed(2)
+    );
+
+    return {
+        recordedAt,
+        exchangeRate: exchangeRate.toFixed(8),
+        amountInUSD: amountInUSD.toFixed(2),
+        appliedAt: new Date(),
+    };
+}
+
+
 function validMeasurement(value, fieldName, decimalPlaces = 3) {
     if (value === undefined || value === null || value === "") {
         return null;
@@ -309,11 +373,11 @@ export async function GET(request) {
             ...(status ? { status } : {}),
 
             ...(serviceType ||
-            assignedToId ||
-            etdFromDate ||
-            etdToDate ||
-            etaFromDate ||
-            etaToDate
+                assignedToId ||
+                etdFromDate ||
+                etdToDate ||
+                etaFromDate ||
+                etaToDate
                 ? {
                     services: {
                         some: {
@@ -645,6 +709,7 @@ export async function POST(request) {
 
         const {
             customerId,
+            salesExecutiveId,
             title,
             description,
             notes,
@@ -699,7 +764,45 @@ export async function POST(request) {
         }
 
 
+        const normalizedSalesExecutiveId =
+            typeof salesExecutiveId === "string"
+                ? salesExecutiveId.trim()
+                : "";
 
+        if (!normalizedSalesExecutiveId) {
+            return NextResponse.json(
+                {
+                    error: "Please select the responsible Sales Executive.",
+                },
+                { status: 400 }
+            );
+        }
+
+        const validSalesAssignment =
+            await prisma.customerSalesAssignment.findFirst({
+                where: {
+                    companyId: customerId.trim(),
+                    salesExecutiveId: normalizedSalesExecutiveId,
+                    unassignedAt: null,
+                    salesExecutive: {
+                        isActive: true,
+                        role: "SALES_EXECUTIVE",
+                    },
+                },
+                select: {
+                    id: true,
+                },
+            });
+
+        if (!validSalesAssignment) {
+            return NextResponse.json(
+                {
+                    error:
+                        "The selected Sales Executive is not actively assigned to this customer.",
+                },
+                { status: 400 }
+            );
+        }
 
 
         let serviceData;
@@ -708,288 +811,327 @@ export async function POST(request) {
         try {
             preparedCargoByIndex = [];
 
-            serviceData = services.map((service, index) => {
-                const serviceNumber = index + 1;
+            serviceData = await Promise.all(
+                services.map(async (service, index) => {
+                    const serviceNumber = index + 1;
 
-                if (!validServiceTypes.includes(service.serviceType)) {
-                    throw new Error(
-                        `Service ${serviceNumber}: Invalid service type.`
-                    );
-                }
+                    if (!validServiceTypes.includes(service.serviceType)) {
+                        throw new Error(
+                            `Service ${serviceNumber}: Invalid service type.`
+                        );
+                    }
 
-                const assignedToId = optionalText(
-                    service.assignedToId,
-                    `Service ${serviceNumber} assigned employee`,
-                    100
-                );
-
-                const agentCompanyId = optionalText(
-                    service.agentCompanyId,
-                    `Service ${serviceNumber} registered Agent`,
-                    100
-                );
-
-                const carrierCompanyId = optionalText(
-                    service.carrierCompanyId,
-                    `Service ${serviceNumber} registered Carrier`,
-                    100
-                );
-
-                let grossWeightKg = null;
-                let volumeCbm = null;
-                let volumetricFactor = null;
-                let volumetricWeightKg = null;
-                let chargeableWeightKg = null;
-
-                const hasCargoPackages =
-                    Object.prototype.hasOwnProperty.call(
-                        service,
-                        "cargoPackages"
+                    const assignedToId = optionalText(
+                        service.assignedToId,
+                        `Service ${serviceNumber} assigned employee`,
+                        100
                     );
 
-                if (hasCargoPackages) {
-                    if (!Array.isArray(service.cargoPackages)) {
-                        throw new Error(
-                            `Service ${serviceNumber}: Cargo packages must be an array.`
+                    const agentCompanyId = optionalText(
+                        service.agentCompanyId,
+                        `Service ${serviceNumber} registered Agent`,
+                        100
+                    );
+
+                    const carrierCompanyId = optionalText(
+                        service.carrierCompanyId,
+                        `Service ${serviceNumber} registered Carrier`,
+                        100
+                    );
+
+                    let grossWeightKg = null;
+                    let volumeCbm = null;
+                    let volumetricFactor = null;
+                    let volumetricWeightKg = null;
+                    let chargeableWeightKg = null;
+
+                    const hasCargoPackages =
+                        Object.prototype.hasOwnProperty.call(
+                            service,
+                            "cargoPackages"
                         );
-                    }
 
-                    if (cargoServiceTypes.includes(service.serviceType)) {
-                        const preparedCargo = prepareCargoPackages({
-                            serviceType: service.serviceType,
-                            packages: service.cargoPackages,
-                            volumetricFactor: service.volumetricFactor,
-                        });
-
-                        preparedCargoByIndex[index] = preparedCargo;
-
-                        grossWeightKg =
-                            preparedCargo.totals.grossWeightKg;
-                        volumeCbm =
-                            preparedCargo.totals.volumeCbm;
-                        volumetricFactor =
-                            preparedCargo.totals.volumetricFactor;
-                        volumetricWeightKg =
-                            preparedCargo.totals.volumetricWeightKg;
-                        chargeableWeightKg =
-                            preparedCargo.totals.chargeableWeightKg;
-                    } else {
-                        if (service.cargoPackages.length > 0) {
+                    if (hasCargoPackages) {
+                        if (!Array.isArray(service.cargoPackages)) {
                             throw new Error(
-                                `Service ${serviceNumber}: Cargo packages are not supported for this service type.`
-                            );
-                        }
-                    }
-
-                } else {
-                    // Legacy aggregate measurements are supported only
-                    // for FCL, LCL, and Air Freight.
-                    if (cargoServiceTypes.includes(service.serviceType)) {
-                        grossWeightKg = validMeasurement(
-                            service.grossWeightKg,
-                            `Service ${serviceNumber} gross weight`,
-                            3
-                        );
-
-                        volumeCbm = validMeasurement(
-                            service.volumeCbm,
-                            `Service ${serviceNumber} volume`,
-                            4
-                        );
-                    } else {
-                        const hasLegacyMeasurements =
-                            service.grossWeightKg !== undefined &&
-                            service.grossWeightKg !== null &&
-                            service.grossWeightKg !== "" ||
-                            service.volumeCbm !== undefined &&
-                            service.volumeCbm !== null &&
-                            service.volumeCbm !== "";
-
-                        if (hasLegacyMeasurements) {
-                            throw new Error(
-                                `Service ${serviceNumber}: Cargo measurements are not supported for this service type.`
-                            );
-                        }
-                    }
-
-
-                    if (
-                        grossWeightKg !== null &&
-                        grossWeightKg > 999999999.999
-                    ) {
-                        throw new Error(
-                            `Service ${serviceNumber}: Gross weight exceeds the maximum supported value.`
-                        );
-                    }
-
-                    if (
-                        volumeCbm !== null &&
-                        volumeCbm > 99999999.9999
-                    ) {
-                        throw new Error(
-                            `Service ${serviceNumber}: Volume exceeds the maximum supported value.`
-                        );
-                    }
-
-                    if (service.serviceType === "AIR_FREIGHT") {
-                        volumetricFactor = validMeasurement(
-                            service.volumetricFactor === undefined ||
-                                service.volumetricFactor === null ||
-                                service.volumetricFactor === ""
-                                ? 167
-                                : service.volumetricFactor,
-                            `Service ${serviceNumber} volumetric factor`,
-                            2
-                        );
-
-                        if (
-                            volumetricFactor === null ||
-                            volumetricFactor <= 0 ||
-                            volumetricFactor > 999999.99
-                        ) {
-                            throw new Error(
-                                `Service ${serviceNumber}: Volumetric factor must be positive and within the supported limit.`
+                                `Service ${serviceNumber}: Cargo packages must be an array.`
                             );
                         }
 
-                        if (volumeCbm !== null) {
-                            volumetricWeightKg = Number(
-                                (volumeCbm * volumetricFactor).toFixed(3)
-                            );
+                        if (cargoServiceTypes.includes(service.serviceType)) {
+                            const preparedCargo = prepareCargoPackages({
+                                serviceType: service.serviceType,
+                                packages: service.cargoPackages,
+                                volumetricFactor: service.volumetricFactor,
+                            });
 
-                            if (
-                                !Number.isFinite(volumetricWeightKg) ||
-                                volumetricWeightKg > 999999999.999
-                            ) {
+                            preparedCargoByIndex[index] = preparedCargo;
+
+                            grossWeightKg =
+                                preparedCargo.totals.grossWeightKg;
+                            volumeCbm =
+                                preparedCargo.totals.volumeCbm;
+                            volumetricFactor =
+                                preparedCargo.totals.volumetricFactor;
+                            volumetricWeightKg =
+                                preparedCargo.totals.volumetricWeightKg;
+                            chargeableWeightKg =
+                                preparedCargo.totals.chargeableWeightKg;
+                        } else {
+                            if (service.cargoPackages.length > 0) {
                                 throw new Error(
-                                    `Service ${serviceNumber}: Calculated volumetric weight exceeds the maximum supported value.`
+                                    `Service ${serviceNumber}: Cargo packages are not supported for this service type.`
                                 );
                             }
                         }
 
+                    } else {
+                        // Legacy aggregate measurements are supported only
+                        // for FCL, LCL, and Air Freight.
+                        if (cargoServiceTypes.includes(service.serviceType)) {
+                            grossWeightKg = validMeasurement(
+                                service.grossWeightKg,
+                                `Service ${serviceNumber} gross weight`,
+                                3
+                            );
+
+                            volumeCbm = validMeasurement(
+                                service.volumeCbm,
+                                `Service ${serviceNumber} volume`,
+                                4
+                            );
+                        } else {
+                            const hasLegacyMeasurements =
+                                service.grossWeightKg !== undefined &&
+                                service.grossWeightKg !== null &&
+                                service.grossWeightKg !== "" ||
+                                service.volumeCbm !== undefined &&
+                                service.volumeCbm !== null &&
+                                service.volumeCbm !== "";
+
+                            if (hasLegacyMeasurements) {
+                                throw new Error(
+                                    `Service ${serviceNumber}: Cargo measurements are not supported for this service type.`
+                                );
+                            }
+                        }
+
+
                         if (
-                            grossWeightKg !== null ||
-                            volumetricWeightKg !== null
+                            grossWeightKg !== null &&
+                            grossWeightKg > 999999999.999
                         ) {
-                            chargeableWeightKg = Number(
-                                Math.max(
-                                    grossWeightKg || 0,
-                                    volumetricWeightKg || 0
-                                ).toFixed(3)
+                            throw new Error(
+                                `Service ${serviceNumber}: Gross weight exceeds the maximum supported value.`
                             );
                         }
+
+                        if (
+                            volumeCbm !== null &&
+                            volumeCbm > 99999999.9999
+                        ) {
+                            throw new Error(
+                                `Service ${serviceNumber}: Volume exceeds the maximum supported value.`
+                            );
+                        }
+
+                        if (service.serviceType === "AIR_FREIGHT") {
+                            volumetricFactor = validMeasurement(
+                                service.volumetricFactor === undefined ||
+                                    service.volumetricFactor === null ||
+                                    service.volumetricFactor === ""
+                                    ? 167
+                                    : service.volumetricFactor,
+                                `Service ${serviceNumber} volumetric factor`,
+                                2
+                            );
+
+                            if (
+                                volumetricFactor === null ||
+                                volumetricFactor <= 0 ||
+                                volumetricFactor > 999999.99
+                            ) {
+                                throw new Error(
+                                    `Service ${serviceNumber}: Volumetric factor must be positive and within the supported limit.`
+                                );
+                            }
+
+                            if (volumeCbm !== null) {
+                                volumetricWeightKg = Number(
+                                    (volumeCbm * volumetricFactor).toFixed(3)
+                                );
+
+                                if (
+                                    !Number.isFinite(volumetricWeightKg) ||
+                                    volumetricWeightKg > 999999999.999
+                                ) {
+                                    throw new Error(
+                                        `Service ${serviceNumber}: Calculated volumetric weight exceeds the maximum supported value.`
+                                    );
+                                }
+                            }
+
+                            if (
+                                grossWeightKg !== null ||
+                                volumetricWeightKg !== null
+                            ) {
+                                chargeableWeightKg = Number(
+                                    Math.max(
+                                        grossWeightKg || 0,
+                                        volumetricWeightKg || 0
+                                    ).toFixed(3)
+                                );
+                            }
+                        }
                     }
-                }
 
-                const etd = validDate(
-                    service.etd,
-                    `Service ${serviceNumber} ETD`
-                );
-
-                const eta = validDate(
-                    service.eta,
-                    `Service ${serviceNumber} ETA`
-                );
-
-                if (etd && eta && eta < etd) {
-                    throw new Error(
-                        `Service ${serviceNumber}: ETA cannot be earlier than ETD.`
+                    const etd = validDate(
+                        service.etd,
+                        `Service ${serviceNumber} ETD`
                     );
-                }
 
-                const currency =
-                    typeof service.currency === "string" &&
-                        service.currency.trim()
-                        ? service.currency.trim().toUpperCase()
-                        : "USD";
-
-                if (!validCurrencies.includes(currency)) {
-                    throw new Error(
-                        `Service ${serviceNumber}: Unsupported currency "${currency}".`
+                    const eta = validDate(
+                        service.eta,
+                        `Service ${serviceNumber} ETA`
                     );
-                }
 
-                return {
-                    serviceType: service.serviceType,
-                    transportMode:
-                        serviceTransportModes[service.serviceType],
-                    status: "PENDING",
-                    assignedToId,
-                    agentCompanyId,
-                    carrierCompanyId,
+                    if (etd && eta && eta < etd) {
+                        throw new Error(
+                            `Service ${serviceNumber}: ETA cannot be earlier than ETD.`
+                        );
+                    }
 
-                    grossWeightKg,
-                    volumeCbm,
-                    volumetricFactor,
-                    volumetricWeightKg,
-                    chargeableWeightKg,
+                    const currency =
+                        typeof service.currency === "string" &&
+                            service.currency.trim()
+                            ? service.currency.trim().toUpperCase()
+                            : "USD";
 
-                    origin: optionalText(
-                        service.origin,
-                        `Service ${serviceNumber} origin`,
-                        255
-                    ),
+                    if (!validCurrencies.includes(currency)) {
+                        throw new Error(
+                            `Service ${serviceNumber}: Unsupported currency "${currency}".`
+                        );
+                    }
 
-                    destination: optionalText(
-                        service.destination,
-                        `Service ${serviceNumber} destination`,
-                        255
-                    ),
-
-                    carrier: optionalText(
-                        service.carrier,
-                        `Service ${serviceNumber} carrier`,
-                        255
-                    ),
-
-                    agent: optionalText(
-                        service.agent,
-                        `Service ${serviceNumber} agent`,
-                        255
-                    ),
-
-                    bookingNumber: optionalText(
-                        service.bookingNumber,
-                        `Service ${serviceNumber} booking number`,
-                        100
-                    ),
-
-                    containerNumber: optionalText(
-                        service.containerNumber,
-                        `Service ${serviceNumber} container number`,
-                        100
-                    ),
-
-                    etd,
-                    eta,
-
-                    revenue: validAmount(
+                    const revenueAmount = validAmount(
                         service.revenue,
                         `Service ${serviceNumber} revenue`
-                    ),
+                    );
 
-                    cost: validAmount(
+                    const costAmount = validAmount(
                         service.cost,
                         `Service ${serviceNumber} cost`
-                    ),
+                    );
 
-                    currency,
+                    const revenueRecordedAt = validDate(
+                        service.revenueRecordedAt,
+                        `Service ${serviceNumber} revenue recording date`
+                    );
 
-                    notes: optionalText(
-                        service.notes,
-                        `Service ${serviceNumber} notes`,
-                        2000
-                    ),
+                    const costRecordedAt = validDate(
+                        service.costRecordedAt,
+                        `Service ${serviceNumber} cost recording date`
+                    );
 
-                    statusHistory: {
-                        create: {
-                            status: "PENDING",
-                            note: "Service created.",
-                            changedById: session.user.id,
+                    const revenueSnapshot = await prepareFinancialSnapshot({
+                        amount: revenueAmount,
+                        recordedAt: revenueRecordedAt,
+                        currency,
+                        fieldName: `Service ${serviceNumber} revenue`,
+                    });
+
+                    const costSnapshot = await prepareFinancialSnapshot({
+                        amount: costAmount,
+                        recordedAt: costRecordedAt,
+                        currency,
+                        fieldName: `Service ${serviceNumber} cost`,
+                    });
+
+                    return {
+                        serviceType: service.serviceType,
+                        transportMode:
+                            serviceTransportModes[service.serviceType],
+                        status: "PENDING",
+                        assignedToId,
+                        agentCompanyId,
+                        carrierCompanyId,
+
+                        grossWeightKg,
+                        volumeCbm,
+                        volumetricFactor,
+                        volumetricWeightKg,
+                        chargeableWeightKg,
+
+                        origin: optionalText(
+                            service.origin,
+                            `Service ${serviceNumber} origin`,
+                            255
+                        ),
+
+                        destination: optionalText(
+                            service.destination,
+                            `Service ${serviceNumber} destination`,
+                            255
+                        ),
+
+                        carrier: optionalText(
+                            service.carrier,
+                            `Service ${serviceNumber} carrier`,
+                            255
+                        ),
+
+                        agent: optionalText(
+                            service.agent,
+                            `Service ${serviceNumber} agent`,
+                            255
+                        ),
+
+                        bookingNumber: optionalText(
+                            service.bookingNumber,
+                            `Service ${serviceNumber} booking number`,
+                            100
+                        ),
+
+                        containerNumber: optionalText(
+                            service.containerNumber,
+                            `Service ${serviceNumber} container number`,
+                            100
+                        ),
+
+                        etd,
+                        eta,
+
+                        revenue: revenueAmount,
+                        revenueRecordedAt: revenueSnapshot.recordedAt,
+                        revenueExchangeRate: revenueSnapshot.exchangeRate,
+                        revenueInUSD: revenueSnapshot.amountInUSD,
+                        revenueExchangeRateAppliedAt: revenueSnapshot.appliedAt,
+
+                        cost: costAmount,
+                        costRecordedAt: costSnapshot.recordedAt,
+                        costExchangeRate: costSnapshot.exchangeRate,
+                        costInUSD: costSnapshot.amountInUSD,
+                        costExchangeRateAppliedAt: costSnapshot.appliedAt,
+
+                        currency,
+
+                        notes: optionalText(
+                            service.notes,
+                            `Service ${serviceNumber} notes`,
+                            2000
+                        ),
+
+                        statusHistory: {
+                            create: {
+                                status: "PENDING",
+                                note: "Service created.",
+                                changedById: session.user.id,
+                            },
                         },
-                    },
-                };
-            });
+                    };
+                })
+            );
+
         } catch (validationError) {
             return NextResponse.json(
                 { error: validationError.message },
@@ -1092,11 +1234,13 @@ export async function POST(request) {
                     data: {
                         companyId: customerId.trim(),
                         createdById: session.user.id,
+                        salesExecutiveId: normalizedSalesExecutiveId,
                         title: optionalText(
                             title,
                             "Operation title",
                             255
                         ),
+
                         description: optionalText(
                             description,
                             "Operation description",

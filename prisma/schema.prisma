@@ -224,17 +224,21 @@ model User {
   collectionTransactionsCreated CollectionTransaction[] @relation("CollectionTransactionCreator")
   collectionTransactionsVoided  CollectionTransaction[] @relation("CollectionTransactionVoider")
 
+  monthlyExchangeRatesCreated MonthlyExchangeRate[] @relation("MonthlyExchangeRateCreator")
+monthlyExchangeRatesUpdated MonthlyExchangeRate[] @relation("MonthlyExchangeRateUpdater")
+
   // RFQ relations
-  rfqsCreated             RFQ[]                   @relation("RFQCreator")
-  rfqsAssigned            RFQ[]                   @relation("RFQAssignee")
-  rfqsClosed              RFQ[]                   @relation("RFQCloser")
-  rfqStatusChanges        RFQStatusHistory[]      @relation("RFQStatusChanger")
-  rfqRevisionsCreated     RFQRevision[]           @relation("RFQRevisionCreator")
-  rfqChangesMade          RFQChangeLog[]          @relation("RFQChangeActor")
-  rfqInformationRequests  RFQInformationRequest[] @relation("RFQInformationRequester")
-  rfqInformationResponses RFQInformationRequest[] @relation("RFQInformationResponder")
-  rfqAttachmentsUploaded  RFQAttachment[]         @relation("RFQAttachmentUploader")
-  rfqReadReceipts         RFQReadReceipt[]        @relation("RFQReadReceiptUser")
+  rfqsCreated                          RFQ[]                   @relation("RFQCreator")
+  rfqsAssigned                         RFQ[]                   @relation("RFQAssignee")
+  rfqsClosed                           RFQ[]                   @relation("RFQCloser")
+  rfqStatusChanges                     RFQStatusHistory[]      @relation("RFQStatusChanger")
+  rfqRevisionsCreated                  RFQRevision[]           @relation("RFQRevisionCreator")
+  rfqChangesMade                       RFQChangeLog[]          @relation("RFQChangeActor")
+  rfqInformationRequests               RFQInformationRequest[] @relation("RFQInformationRequester")
+  rfqInformationResponses              RFQInformationRequest[] @relation("RFQInformationResponder")
+  rfqAttachmentsUploaded               RFQAttachment[]         @relation("RFQAttachmentUploader")
+  rfqReadReceipts                      RFQReadReceipt[]        @relation("RFQReadReceiptUser")
+  operationsAttributedToSalesExecutive Operation[]             @relation("OperationSalesExecutive")
 }
 
 // ============================================================
@@ -372,6 +376,7 @@ model Operation {
   reference         String          @unique @default(dbgenerated("('AML-OP-'::text || lpad(nextval('operation_reference_seq'::regclass)::text, 6, '0'::text))"))
   companyId         String          @map("customerId")
   createdById       String
+  salesExecutiveId  String?
   sourceQuotationId String?         @unique
   title             String?
   status            OperationStatus @default(OPEN)
@@ -382,6 +387,7 @@ model Operation {
 
   company           Company                  @relation(fields: [companyId], references: [id])
   createdBy         User                     @relation("OperationCreator", fields: [createdById], references: [id])
+  salesExecutive    User?                    @relation("OperationSalesExecutive", fields: [salesExecutiveId], references: [id], onDelete: Restrict)
   sourceQuotation   Quotation?               @relation("QuotationCreatedOperation", fields: [sourceQuotationId], references: [id])
   statusHistory     OperationStatusHistory[]
   services          OperationService[]
@@ -394,6 +400,7 @@ model Operation {
   @@index([status])
   @@index([createdById])
   @@index([createdAt])
+  @@index([salesExecutiveId])
 }
 
 // ============================================================
@@ -425,6 +432,18 @@ model OperationService {
   volumetricFactor   Decimal? @db.Decimal(8, 2)
   volumetricWeightKg Decimal? @db.Decimal(12, 3)
   chargeableWeightKg Decimal? @db.Decimal(12, 3)
+
+  // Actual revenue recording and USD conversion
+revenueRecordedAt                DateTime?
+revenueExchangeRate              Decimal?  @db.Decimal(18, 8)
+revenueInUSD                     Decimal?  @db.Decimal(18, 2)
+revenueExchangeRateAppliedAt     DateTime?
+
+// Actual cost recording and USD conversion
+costRecordedAt                   DateTime?
+costExchangeRate                 Decimal?  @db.Decimal(18, 8)
+costInUSD                        Decimal?  @db.Decimal(18, 2)
+costExchangeRateAppliedAt        DateTime?
 
   etd DateTime?
   eta DateTime?
@@ -1336,4 +1355,28 @@ model QuotationRejection {
 
   @@index([rejectionDate])
   @@index([recordedById])
+}
+
+
+model MonthlyExchangeRate {
+  id          String   @id @default(cuid())
+
+  currency    String
+  year        Int
+  month       Int
+  rateToUSD   Decimal  @db.Decimal(18, 8)
+
+  createdById String
+  updatedById String?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+createdBy User @relation("MonthlyExchangeRateCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+updatedBy User? @relation("MonthlyExchangeRateUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@unique([currency, year, month])
+  @@index([createdById])
+  @@index([updatedById])
 }

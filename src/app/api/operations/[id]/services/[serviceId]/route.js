@@ -120,6 +120,69 @@ function validAmount(value, field) {
   return amount.toFixed(2);
 }
 
+async function prepareFinancialSnapshot({
+  amount,
+  recordedAt,
+  currency,
+  fieldName,
+}) {
+  if (amount === null) {
+    return {
+      recordedAt: null,
+      exchangeRate: null,
+      amountInUSD: null,
+      appliedAt: null,
+    };
+  }
+
+  if (!recordedAt) {
+    throw new Error(
+      `${fieldName} recording date is required when an amount is entered.`
+    );
+  }
+
+  let exchangeRate;
+
+  if (currency === "USD") {
+    exchangeRate = 1;
+  } else {
+    const year = recordedAt.getUTCFullYear();
+    const month = recordedAt.getUTCMonth() + 1;
+
+    const monthlyRate = await prisma.monthlyExchangeRate.findUnique({
+      where: {
+        currency_year_month: {
+          currency,
+          year,
+          month,
+        },
+      },
+      select: {
+        rateToUSD: true,
+      },
+    });
+
+    if (!monthlyRate) {
+      throw new Error(
+        `Missing exchange rate for ${currency} in ${year}-${String(month).padStart(2, "0")}. Please add the monthly exchange rate first.`
+      );
+    }
+
+    exchangeRate = Number(monthlyRate.rateToUSD);
+  }
+
+  const amountInUSD = Number(
+    (Number(amount) * exchangeRate).toFixed(2)
+  );
+
+  return {
+    recordedAt,
+    exchangeRate: exchangeRate.toFixed(8),
+    amountInUSD: amountInUSD.toFixed(2),
+    appliedAt: new Date(),
+  };
+}
+
 function validMeasurement(value, fieldName, decimalPlaces = 3, maxValue) {
   if (value === undefined || value === null || value === "") {
     return null;
@@ -213,6 +276,20 @@ export async function PATCH(request, { params }) {
         grossWeightKg: true,
         volumeCbm: true,
         volumetricFactor: true,
+
+        revenue: true,
+        revenueRecordedAt: true,
+        revenueExchangeRate: true,
+        revenueInUSD: true,
+        revenueExchangeRateAppliedAt: true,
+
+        cost: true,
+        costRecordedAt: true,
+        costExchangeRate: true,
+        costInUSD: true,
+        costExchangeRateAppliedAt: true,
+
+        currency: true,
       },
     });
 
@@ -359,13 +436,7 @@ export async function PATCH(request, { params }) {
         throw new Error("ETA cannot be earlier than ETD.");
       }
 
-      if (Object.hasOwn(body, "revenue")) {
-        data.revenue = validAmount(body.revenue, "Revenue");
-      }
-
-      if (Object.hasOwn(body, "cost")) {
-        data.cost = validAmount(body.cost, "Cost");
-      }
+     
 
       const effectiveServiceType = Object.hasOwn(body, "serviceType")
         ? body.serviceType
@@ -524,6 +595,72 @@ export async function PATCH(request, { params }) {
         data.currency = body.currency.trim().toUpperCase();
       }
 
+
+      // Prepare effective financial values.
+const effectiveCurrency = data.currency || existing.currency;
+
+const effectiveRevenue = Object.hasOwn(body, "revenue")
+  ? validAmount(body.revenue, "Revenue")
+  : existing.revenue === null
+    ? null
+    : String(existing.revenue);
+
+const effectiveCost = Object.hasOwn(body, "cost")
+  ? validAmount(body.cost, "Cost")
+  : existing.cost === null
+    ? null
+    : String(existing.cost);
+
+const effectiveRevenueDate = Object.hasOwn(body, "revenueRecordedAt")
+  ? validDate(body.revenueRecordedAt, "Revenue recording date")
+  : existing.revenueRecordedAt;
+
+const effectiveCostDate = Object.hasOwn(body, "costRecordedAt")
+  ? validDate(body.costRecordedAt, "Cost recording date")
+  : existing.costRecordedAt;
+
+// Recalculate revenue only when its amount/date or currency changes.
+const revenueNeedsRecalculation =
+  Object.hasOwn(body, "revenue") ||
+  Object.hasOwn(body, "revenueRecordedAt") ||
+  effectiveCurrency !== existing.currency;
+
+if (revenueNeedsRecalculation) {
+  const snapshot = await prepareFinancialSnapshot({
+    amount: effectiveRevenue,
+    recordedAt: effectiveRevenueDate,
+    currency: effectiveCurrency,
+    fieldName: "Revenue",
+  });
+
+  data.revenue = effectiveRevenue;
+  data.revenueRecordedAt = snapshot.recordedAt;
+  data.revenueExchangeRate = snapshot.exchangeRate;
+  data.revenueInUSD = snapshot.amountInUSD;
+  data.revenueExchangeRateAppliedAt = snapshot.appliedAt;
+}
+
+// Recalculate cost independently.
+const costNeedsRecalculation =
+  Object.hasOwn(body, "cost") ||
+  Object.hasOwn(body, "costRecordedAt") ||
+  effectiveCurrency !== existing.currency;
+
+if (costNeedsRecalculation) {
+  const snapshot = await prepareFinancialSnapshot({
+    amount: effectiveCost,
+    recordedAt: effectiveCostDate,
+    currency: effectiveCurrency,
+    fieldName: "Cost",
+  });
+
+  data.cost = effectiveCost;
+  data.costRecordedAt = snapshot.recordedAt;
+  data.costExchangeRate = snapshot.exchangeRate;
+  data.costInUSD = snapshot.amountInUSD;
+  data.costExchangeRateAppliedAt = snapshot.appliedAt;
+}
+
       if (
         Object.hasOwn(body, "status") &&
         !validStatuses.includes(body.status)
@@ -604,48 +741,48 @@ export async function PATCH(request, { params }) {
         return tx.operationService.findUnique({
           where: { id: serviceId },
           include: {
-  carrierCompany: {
-    select: {
-      id: true,
-      companyCode: true,
-      companyName: true,
-      companyTypes: true,
-    },
-  },
-  agentCompany: {
-    select: {
-      id: true,
-      companyCode: true,
-      companyName: true,
-      companyTypes: true,
-    },
-  },
-  assignedTo: {
-    select: {
-      id: true,
-      name: true,
-      email: true,
-    },
-  },
-  statusHistory: {
-    include: {
-      changedBy: {
-        select: {
-          id: true,
-          name: true,
-        },
-      },
-    },
-    orderBy: {
-      changedAt: "desc",
-    },
-  },
-  cargoPackages: {
-    orderBy: {
-      createdAt: "asc",
-    },
-  },
-},
+            carrierCompany: {
+              select: {
+                id: true,
+                companyCode: true,
+                companyName: true,
+                companyTypes: true,
+              },
+            },
+            agentCompany: {
+              select: {
+                id: true,
+                companyCode: true,
+                companyName: true,
+                companyTypes: true,
+              },
+            },
+            assignedTo: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+              },
+            },
+            statusHistory: {
+              include: {
+                changedBy: {
+                  select: {
+                    id: true,
+                    name: true,
+                  },
+                },
+              },
+              orderBy: {
+                changedAt: "desc",
+              },
+            },
+            cargoPackages: {
+              orderBy: {
+                createdAt: "asc",
+              },
+            },
+          },
         });
       },
 

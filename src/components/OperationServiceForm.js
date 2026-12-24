@@ -931,6 +931,42 @@ export default function OperationServiceForm({
                 </div>
               </div>
 
+              <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div>
+                  <label className={labelClass}>
+                    Revenue Recording Date
+                  </label>
+                  <input
+                    type="date"
+                    value={service.revenueRecordedAt || ""}
+                    onChange={(event) =>
+                      updateField("revenueRecordedAt", event.target.value)
+                    }
+                    className={inputClass}
+                  />
+                  <p className="mt-1 text-xs text-gray-500">
+                    Date the revenue was recorded. Determines the applicable monthly exchange rate.
+                  </p>
+                </div>
+
+                <div>
+                  <label className={labelClass}>
+                    Cost Recording Date
+                  </label>
+                  <input
+                    type="date"
+                    value={service.costRecordedAt || ""}
+                    onChange={(event) =>
+                      updateField("costRecordedAt", event.target.value)
+                    }
+                    className={inputClass}
+                  />
+                  <p className="mt-1 text-xs text-gray-500">
+                    Date the cost was recorded. Determines the applicable monthly exchange rate.
+                  </p>
+                </div>
+              </div>
+
               <div>
                 <label className={labelClass}>Service Notes</label>
                 <textarea

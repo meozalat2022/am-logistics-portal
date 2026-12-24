@@ -55,6 +55,8 @@ const emptyService = {
   chargeableWeightKg: "",
   revenue: "",
   cost: "",
+   revenueRecordedAt: "",
+  costRecordedAt: "",
   currency: "USD",
   notes: "",
 };
@@ -94,6 +96,8 @@ function servicePayload(service) {
     eta: service.eta || null,
     revenue: service.revenue === "" ? null : service.revenue,
     cost: service.cost === "" ? null : service.cost,
+     revenueRecordedAt: service.revenueRecordedAt || null,
+    costRecordedAt: service.costRecordedAt || null,
   };
 }
 
@@ -272,6 +276,8 @@ export default function OperationManagement({ operation }) {
       chargeableWeightKg: service.chargeableWeightKg ?? "",
       revenue: service.revenue ?? "",
       cost: service.cost ?? "",
+            revenueRecordedAt: dateValue(service.revenueRecordedAt),
+      costRecordedAt: dateValue(service.costRecordedAt),
       currency: service.currency || "USD",
       notes: service.notes || "",
     });
@@ -1549,6 +1555,8 @@ function ServiceEditor({
           </div>
         )}
 
+        
+
         <label className={labelClass}>
           Revenue
           <input
@@ -1558,6 +1566,18 @@ function ServiceEditor({
             className={inputClass}
             value={form.revenue}
             onChange={(e) => onChange("revenue", e.target.value)}
+          />
+        </label>
+
+        <label className={labelClass}>
+          Revenue Recording Date
+          <input
+            type="date"
+            className={inputClass}
+            value={form.revenueRecordedAt}
+            onChange={(e) =>
+              onChange("revenueRecordedAt", e.target.value)
+            }
           />
         </label>
 
@@ -1572,6 +1592,19 @@ function ServiceEditor({
             onChange={(e) => onChange("cost", e.target.value)}
           />
         </label>
+
+        <label className={labelClass}>
+          Cost Recording Date
+          <input
+            type="date"
+            className={inputClass}
+            value={form.costRecordedAt}
+            onChange={(e) =>
+              onChange("costRecordedAt", e.target.value)
+            }
+          />
+        </label>
+
       </div>
 
       <label className={labelClass}>

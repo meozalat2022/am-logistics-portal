@@ -216,6 +216,25 @@ export default async function OperationDetailsPage({ params }) {
               service.cost === null
                 ? null
                 : Number(service.cost),
+                revenueExchangeRate:
+  service.revenueExchangeRate === null
+    ? null
+    : service.revenueExchangeRate.toString(),
+
+revenueInUSD:
+  service.revenueInUSD === null
+    ? null
+    : service.revenueInUSD.toString(),
+
+costExchangeRate:
+  service.costExchangeRate === null
+    ? null
+    : service.costExchangeRate.toString(),
+
+costInUSD:
+  service.costInUSD === null
+    ? null
+    : service.costInUSD.toString(),
 
             cargoPackages: (service.cargoPackages || []).map((item) => ({
               ...item,
@@ -787,6 +806,99 @@ export default async function OperationDetailsPage({ params }) {
                 </div>
               </div>
             </div>
+
+            {/* Exchange Rate Details */}
+<div className="mt-4 rounded-lg border border-blue-100 bg-blue-50/40 p-4">
+  <h4 className="text-sm font-semibold text-[#062F5B]">
+    Exchange Rate Details
+  </h4>
+
+  <div className="mt-4 grid gap-5 md:grid-cols-2">
+    {/* Revenue Exchange Rate */}
+    <div className="rounded-lg border border-gray-100 bg-white p-4">
+      <h5 className="text-sm font-semibold text-gray-800">
+        Revenue Conversion
+      </h5>
+
+      <div className="mt-3 space-y-2 text-sm">
+        <p>
+          <span className="text-gray-500">Recording Date: </span>
+          {service.revenueRecordedAt
+            ? new Date(service.revenueRecordedAt).toLocaleDateString("en-GB")
+            : "Not recorded"}
+        </p>
+
+        <p>
+          <span className="text-gray-500">Applied Rate: </span>
+          {service.revenueExchangeRate != null
+            ? `1 ${service.currency} = ${Number(service.revenueExchangeRate).toFixed(8)} USD`
+            : "Not applied"}
+        </p>
+
+        <p>
+          <span className="text-gray-500">USD Equivalent: </span>
+          <strong>
+            {service.revenueInUSD != null
+              ? `USD ${Number(service.revenueInUSD).toLocaleString("en-US", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}`
+              : "Not calculated"}
+          </strong>
+        </p>
+
+        <p>
+          <span className="text-gray-500">Applied On: </span>
+          {service.revenueExchangeRateAppliedAt
+            ? new Date(service.revenueExchangeRateAppliedAt).toLocaleString("en-GB")
+            : "—"}
+        </p>
+      </div>
+    </div>
+
+    {/* Cost Exchange Rate */}
+    <div className="rounded-lg border border-gray-100 bg-white p-4">
+      <h5 className="text-sm font-semibold text-gray-800">
+        Cost Conversion
+      </h5>
+
+      <div className="mt-3 space-y-2 text-sm">
+        <p>
+          <span className="text-gray-500">Recording Date: </span>
+          {service.costRecordedAt
+            ? new Date(service.costRecordedAt).toLocaleDateString("en-GB")
+            : "Not recorded"}
+        </p>
+
+        <p>
+          <span className="text-gray-500">Applied Rate: </span>
+          {service.costExchangeRate != null
+            ? `1 ${service.currency} = ${Number(service.costExchangeRate).toFixed(8)} USD`
+            : "Not applied"}
+        </p>
+
+        <p>
+          <span className="text-gray-500">USD Equivalent: </span>
+          <strong>
+            {service.costInUSD != null
+              ? `USD ${Number(service.costInUSD).toLocaleString("en-US", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}`
+              : "Not calculated"}
+          </strong>
+        </p>
+
+        <p>
+          <span className="text-gray-500">Applied On: </span>
+          {service.costExchangeRateAppliedAt
+            ? new Date(service.costExchangeRateAppliedAt).toLocaleString("en-GB")
+            : "—"}
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
 
             {service.notes && (
               <div className="mt-5">

@@ -144,6 +144,7 @@ export async function POST(request, { params }) {
           companyId: source.companyId,
           contactId: source.contactId,
           createdById: auth.session.user.id,
+           rfqId: source.rfqId,
 
           status: "DRAFT",
 
