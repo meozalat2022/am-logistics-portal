@@ -300,7 +300,22 @@ export async function GET(request, { params }) {
                 },
                 shipments: {
                     include: {
-                        services: true,
+                        services: {
+                            include: {
+                                salCases: {
+                                    include: {
+                                        events: {
+                                            orderBy: {
+                                                eventAt: "asc",
+                                            },
+                                        },
+                                    },
+                                    orderBy: {
+                                        createdAt: "asc",
+                                    },
+                                },
+                            },
+                        },
                         attachments: {
                             select: {
                                 id: true,
@@ -988,8 +1003,8 @@ export async function POST(request, { params }) {
                 status: "SUBMITTED",
                 submittedAt,
             };
-        
-               }, {
+
+        }, {
             maxWait: 10000,
             timeout: 15000,
         });

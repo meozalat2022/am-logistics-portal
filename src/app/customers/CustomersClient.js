@@ -14,6 +14,7 @@ import {
   Package,
   Loader2,
   RefreshCw,
+  Home,
 } from "lucide-react";
 
 export default function CustomersClient() {
@@ -63,27 +64,40 @@ export default function CustomersClient() {
     <div className="min-h-screen bg-[#f5f7fa]">
       <main className="mx-auto max-w-[1500px] p-5 md:p-8">
         {/* Page Header */}
-        <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div>
-            <p className="mb-1 text-sm font-medium text-slate-400">
-              CRM / Customers
-            </p>
-            <h1 className="text-2xl font-bold text-[#062F5B] md:text-3xl">
-              Customers
-            </h1>
-            <p className="mt-2 text-sm text-slate-500">
-              Manage your customer accounts and contacts.
-            </p>
-          </div>
+       {/* Page Header */}
+<div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+  <div>
+    <p className="mb-1 text-sm font-medium text-slate-400">
+      CRM / Customers
+    </p>
 
-          <Link
-            href="/customers/new"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#062F5B] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0a427b]"
-          >
-            <Plus size={18} />
-            Add Customer
-          </Link>
-        </div>
+    <h1 className="text-2xl font-bold text-[#062F5B] md:text-3xl">
+      Customers
+    </h1>
+
+    <p className="mt-2 text-sm text-slate-500">
+      Manage your customer accounts and contacts.
+    </p>
+  </div>
+
+  <div className="flex flex-wrap items-center gap-3">
+    <Link
+      href="/"
+      className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-[#062F5B] shadow-sm transition hover:bg-slate-50"
+    >
+      <Home size={17} />
+      Home
+    </Link>
+
+    <Link
+      href="/customers/new"
+      className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#062F5B] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0a427b]"
+    >
+      <Plus size={18} />
+      Add Customer
+    </Link>
+  </div>
+</div>
 
         {/* Summary Cards */}
         <div className="mb-7 grid grid-cols-1 gap-4 sm:grid-cols-3">

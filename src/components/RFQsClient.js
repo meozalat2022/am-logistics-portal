@@ -16,6 +16,7 @@ import {
     Search,
     Ship,
     Users,
+    Home
 } from "lucide-react";
 
 import Link from "next/link";
@@ -277,58 +278,68 @@ export default function RFQsClient({ userRole }) {
         <main className="min-h-screen bg-[#f5f7fa]">
             <div className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
                 {/* Page Header */}
-                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                    <div>
-                        <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-slate-400">
-                            Operations Workspace
-                        </p>
+                
+                {/* Page Header */}
+<div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+    <div>
+        <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-slate-400">
+            Operations Workspace
+        </p>
 
-                        <h1 className="text-2xl font-bold text-[#062F5B] md:text-3xl">
-                            Requests for Quotation
-                        </h1>
+        <h1 className="text-2xl font-bold text-[#062F5B] md:text-3xl">
+            Requests for Quotation
+        </h1>
 
-                        <p className="mt-2 text-sm text-slate-500">
-                            Manage customer shipment requirements and track RFQ progress.
-                        </p>
+        <p className="mt-2 text-sm text-slate-500">
+            Manage customer shipment requirements and track RFQ progress.
+        </p>
 
-                        {isSalesExecutive && (
-                            <p className="mt-1 text-xs text-slate-400">
-                                Showing RFQs created by your account.
-                            </p>
-                        )}
+        {isSalesExecutive && (
+            <p className="mt-1 text-xs text-slate-400">
+                Showing RFQs created by your account.
+            </p>
+        )}
 
-                        {canSeeTeamInformation && (
-                            <p className="mt-1 text-xs text-slate-400">
-                                Team view — RFQs across the organization.
-                            </p>
-                        )}
-                    </div>
+        {canSeeTeamInformation && (
+            <p className="mt-1 text-xs text-slate-400">
+                Team view — RFQs across the organization.
+            </p>
+        )}
+    </div>
 
-                    <div className="flex items-center gap-3">
-                        {canCreateRFQ && (
-                            <Link
-                                href="/rfqs/new"
-                                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#062F5B] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0a427b]"
-                            >
-                                <Plus size={17} />
-                                New RFQ
-                            </Link>
-                        )}
+    <div className="flex flex-wrap items-center gap-3">
+        <Link
+            href="/"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-[#062F5B] shadow-sm transition hover:bg-slate-50"
+        >
+            <Home size={17} />
+            Home
+        </Link>
 
-                        <button
-                            type="button"
-                            onClick={() => setRefreshKey((value) => value + 1)}
-                            disabled={loading}
-                            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50 disabled:opacity-60"
-                        >
-                            <RefreshCw
-                                size={16}
-                                className={loading ? "animate-spin" : ""}
-                            />
-                            Refresh
-                        </button>
-                    </div>
-                </div>
+        {canCreateRFQ && (
+            <Link
+                href="/rfqs/new"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#062F5B] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0a427b]"
+            >
+                <Plus size={17} />
+                New RFQ
+            </Link>
+        )}
+
+        <button
+            type="button"
+            onClick={() => setRefreshKey((value) => value + 1)}
+            disabled={loading}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50 disabled:opacity-60"
+        >
+            <RefreshCw
+                size={16}
+                className={loading ? "animate-spin" : ""}
+            />
+            Refresh
+        </button>
+    </div>
+</div>
 
                 {/* Error Message */}
                 {error && (

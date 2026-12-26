@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { Home } from "lucide-react";
 
 const OPERATION_STATUSES = [
   "OPEN",
@@ -182,26 +183,37 @@ export default function FinancialTrackingClient() {
   return (
    <div className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
       {/* Page Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">
-            Financial Tracking
-          </h1>
-          <p className="mt-1 text-sm text-gray-500">
-            Monitor customer receivables, collections, and overdue balances
-            across operations.
-          </p>
-        </div>
+     {/* Page Header */}
+<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+  <div>
+    <h1 className="text-2xl font-bold text-gray-900">
+      Financial Tracking
+    </h1>
+    <p className="mt-1 text-sm text-gray-500">
+      Monitor customer receivables, collections, and overdue balances
+      across operations.
+    </p>
+  </div>
 
-        <button
-          type="button"
-          onClick={() => fetchOperations(pagination.page)}
-          disabled={loading}
-          className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          Refresh
-        </button>
-      </div>
+  <div className="flex flex-wrap items-center gap-3">
+    <Link
+      href="/"
+      className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
+    >
+      <Home size={17} />
+      Home
+    </Link>
+
+    <button
+      type="button"
+      onClick={() => fetchOperations(pagination.page)}
+      disabled={loading}
+      className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+    >
+      Refresh
+    </button>
+  </div>
+</div>
 
       {/* Summary */}
       <div className="rounded-xl border border-gray-200 bg-white p-4">

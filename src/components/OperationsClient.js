@@ -9,6 +9,7 @@ import {
   Plus,
   ChevronLeft,
   ChevronRight,
+   Home
 } from "lucide-react";
 import Link from "next/link";
 
@@ -273,24 +274,35 @@ const handleSortOrderChange = () => {
 
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-[#062F5B]">
-            Operations
-          </h1>
-          <p className="mt-1 text-sm text-gray-500">
-            Manage customer jobs and the services included in each operation.
-          </p>
-        </div>
+     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+  <div>
+    <h1 className="text-2xl font-bold text-[#062F5B]">
+      Operations
+    </h1>
 
-        <Link
-          href="/operations/new"
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#F97808] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#e66d05]"
-        >
-          <Plus size={18} />
-          New Operation
-        </Link>
-      </div>
+    <p className="mt-1 text-sm text-gray-500">
+      Manage customer jobs and the services included in each operation.
+    </p>
+  </div>
+
+  <div className="flex flex-wrap items-center gap-2">
+    <Link
+      href="/"
+      className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-[#062F5B] transition hover:bg-gray-50"
+    >
+      <Home size={17} />
+      Home
+    </Link>
+
+    <Link
+      href="/operations/new"
+      className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#F97808] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#e66d05]"
+    >
+      <Plus size={18} />
+      New Operation
+    </Link>
+  </div>
+</div>
 
       {/* Search and filters */}
       <div className="grid grid-cols-1 gap-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:grid-cols-2 xl:grid-cols-4">

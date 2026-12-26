@@ -19,6 +19,7 @@ import {
   Bell,
   Plus,
   Ship,
+  Wallet,
   Anchor,
   ArrowUpRight,
   Truck,
@@ -88,6 +89,12 @@ const navigation = [
     roles: ["SUPER_ADMIN", "SALES_EXECUTIVE", "OPERATIONS_SPECIALIST", "FINANCE"],
   },
   {
+  label: "Financial Tracking",
+  icon: Wallet,
+  href: "/financial-tracking",
+  roles: ["SUPER_ADMIN", "OPERATIONS_SPECIALIST", "FINANCE"],
+},
+  {
     label: "Documents",
     icon: FolderOpen,
     href: "/documents",
@@ -106,10 +113,11 @@ const navigation = [
     roles: ["SUPER_ADMIN", "SALES_EXECUTIVE"],
   },
   {
-    label: "Reports",
-    icon: BarChart3,
-    href: "#",
-  },
+  label: "Reports",
+  icon: BarChart3,
+  href: "/reports",
+  roles: ["SUPER_ADMIN", "SALES_EXECUTIVE", "OPERATIONS_SPECIALIST", "FINANCE"],
+},
 ];
 
 function Sidebar({ userRole }) {

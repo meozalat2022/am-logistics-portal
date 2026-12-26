@@ -13,9 +13,11 @@ import {
   MessageSquare,
   Plus,
   RefreshCw,
+  Home,
   Search,
   X,
 } from "lucide-react";
+import Link from "next/link";
 
 const ACTIVITY_TYPES = [
   { value: "VISIT", label: "Customer Visit" },
@@ -135,7 +137,7 @@ export default function CRMActivitiesClient({ userRole }) {
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
-const [followUpFilter, setFollowUpFilter] = useState("");
+  const [followUpFilter, setFollowUpFilter] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [editingActivity, setEditingActivity] = useState(null);
   const [form, setForm] = useState(emptyForm);
@@ -313,58 +315,58 @@ const [followUpFilter, setFollowUpFilter] = useState("");
     }
   }
 
-const summary = useMemo(() => {
-  const now = new Date();
+  const summary = useMemo(() => {
+    const now = new Date();
 
-  const todayStart = new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate()
-  );
+    const todayStart = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate()
+    );
 
-  const tomorrow = new Date(todayStart);
-  tomorrow.setDate(tomorrow.getDate() + 1);
+    const tomorrow = new Date(todayStart);
+    tomorrow.setDate(tomorrow.getDate() + 1);
 
-  const openActivities = activities.filter(
-    (item) => item.status === "OPEN"
-  );
+    const openActivities = activities.filter(
+      (item) => item.status === "OPEN"
+    );
 
-  const overdue = openActivities.filter(
-    (item) =>
-      item.nextFollowUpAt &&
-      new Date(item.nextFollowUpAt) < now
-  );
+    const overdue = openActivities.filter(
+      (item) =>
+        item.nextFollowUpAt &&
+        new Date(item.nextFollowUpAt) < now
+    );
 
-  const dueToday = openActivities.filter((item) => {
-    if (!item.nextFollowUpAt) return false;
+    const dueToday = openActivities.filter((item) => {
+      if (!item.nextFollowUpAt) return false;
 
-    const date = new Date(item.nextFollowUpAt);
-    return date >= now && date < tomorrow;
+      const date = new Date(item.nextFollowUpAt);
+      return date >= now && date < tomorrow;
+    });
+
+    return {
+      total: activities.length,
+      open: openActivities.length,
+      completed: activities.filter(
+        (item) => item.status === "COMPLETED"
+      ).length,
+      overdue: overdue.length,
+      dueToday: dueToday.length,
+    };
+  }, [activities]);
+
+  const displayedActivities = activities.filter((activity) => {
+    if (!followUpFilter) return true;
+
+    const followUpStatus =
+      activity.status === "OPEN"
+        ? getFollowUpStatus(activity.nextFollowUpAt)
+        : activity.nextFollowUpAt
+          ? "FUTURE"
+          : "NONE";
+
+    return followUpStatus === followUpFilter;
   });
-
-  return {
-    total: activities.length,
-    open: openActivities.length,
-    completed: activities.filter(
-      (item) => item.status === "COMPLETED"
-    ).length,
-    overdue: overdue.length,
-    dueToday: dueToday.length,
-  };
-}, [activities]);
-
-const displayedActivities = activities.filter((activity) => {
-  if (!followUpFilter) return true;
-
-  const followUpStatus =
-    activity.status === "OPEN"
-      ? getFollowUpStatus(activity.nextFollowUpAt)
-      : activity.nextFollowUpAt
-        ? "FUTURE"
-        : "NONE";
-
-  return followUpStatus === followUpFilter;
-});
 
   return (
     <main className="min-h-screen bg-[#f5f7fa]">
@@ -387,13 +389,23 @@ const displayedActivities = activities.filter((activity) => {
             )}
           </div>
 
-          <button
-            onClick={openCreateForm}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#062F5B] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0a427b]"
-          >
-            <Plus size={17} />
-            Log Activity
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/"
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-[#062F5B] transition hover:bg-slate-50"
+            >
+              <Home size={17} />
+              Home
+            </Link>
+
+            <button
+              onClick={openCreateForm}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#062F5B] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0a427b]"
+            >
+              <Plus size={17} />
+              Log Activity
+            </button>
+          </div>
         </div>
 
         {message && (
@@ -412,17 +424,17 @@ const displayedActivities = activities.filter((activity) => {
           <SummaryCard title="Activities Shown" value={summary.total} icon={<Activity size={19} />} />
           <SummaryCard title="Open Activities" value={summary.open} icon={<Clock size={19} />} />
           <SummaryCard title="Completed" value={summary.completed} icon={<CheckCircle2 size={19} />} />
-<SummaryCard
-  title="Overdue Follow-ups"
-  value={summary.overdue}
-  icon={<CalendarDays size={19} />}
-/>
+          <SummaryCard
+            title="Overdue Follow-ups"
+            value={summary.overdue}
+            icon={<CalendarDays size={19} />}
+          />
 
-<SummaryCard
-  title="Due Today"
-  value={summary.dueToday}
-  icon={<Clock size={19} />}
-/>
+          <SummaryCard
+            title="Due Today"
+            value={summary.dueToday}
+            icon={<Clock size={19} />}
+          />
         </div>
 
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -468,17 +480,17 @@ const displayedActivities = activities.filter((activity) => {
               </select>
 
               <select
-  value={followUpFilter}
-  onChange={(event) => setFollowUpFilter(event.target.value)}
-  className={inputClass}
->
-  <option value="">All follow-ups</option>
-  <option value="OVERDUE">Overdue</option>
-  <option value="DUE_TODAY">Due Today</option>
-  <option value="UPCOMING">Upcoming (7 days)</option>
-  <option value="FUTURE">Later</option>
-  <option value="NONE">No Follow-up</option>
-</select>
+                value={followUpFilter}
+                onChange={(event) => setFollowUpFilter(event.target.value)}
+                className={inputClass}
+              >
+                <option value="">All follow-ups</option>
+                <option value="OVERDUE">Overdue</option>
+                <option value="DUE_TODAY">Due Today</option>
+                <option value="UPCOMING">Upcoming (7 days)</option>
+                <option value="FUTURE">Later</option>
+                <option value="NONE">No Follow-up</option>
+              </select>
 
               <button
                 onClick={loadActivities}
@@ -560,44 +572,43 @@ const displayedActivities = activities.filter((activity) => {
                       <td className="px-5 py-4 text-xs text-slate-600">
                         {formatDate(activity.activityDate, true)}
                       </td>
-                    
 
-<td className="px-5 py-4">
-  {activity.nextFollowUpAt ? (
-    <div className="space-y-2">
-      <p className="text-xs text-slate-600">
-        {formatDate(activity.nextFollowUpAt, true)}
-      </p>
 
-      {activity.status === "OPEN" && (() => {
-        const followUpStatus = getFollowUpStatus(
-          activity.nextFollowUpAt
-        );
+                      <td className="px-5 py-4">
+                        {activity.nextFollowUpAt ? (
+                          <div className="space-y-2">
+                            <p className="text-xs text-slate-600">
+                              {formatDate(activity.nextFollowUpAt, true)}
+                            </p>
 
-        const labels = {
-          OVERDUE: "OVERDUE",
-          DUE_TODAY: "DUE TODAY",
-          UPCOMING: "UPCOMING",
-          FUTURE: "SCHEDULED",
-        };
+                            {activity.status === "OPEN" && (() => {
+                              const followUpStatus = getFollowUpStatus(
+                                activity.nextFollowUpAt
+                              );
 
-        return (
-          <span
-            className={`inline-flex rounded-full border px-2.5 py-1 text-[10px] font-bold ${
-              followUpStyles[followUpStatus]
-            }`}
-          >
-            {labels[followUpStatus]}
-          </span>
-        );
-      })()}
-    </div>
-  ) : (
-    <span className="text-xs text-slate-400">
-      No follow-up
-    </span>
-  )}
-</td>
+                              const labels = {
+                                OVERDUE: "OVERDUE",
+                                DUE_TODAY: "DUE TODAY",
+                                UPCOMING: "UPCOMING",
+                                FUTURE: "SCHEDULED",
+                              };
+
+                              return (
+                                <span
+                                  className={`inline-flex rounded-full border px-2.5 py-1 text-[10px] font-bold ${followUpStyles[followUpStatus]
+                                    }`}
+                                >
+                                  {labels[followUpStatus]}
+                                </span>
+                              );
+                            })()}
+                          </div>
+                        ) : (
+                          <span className="text-xs text-slate-400">
+                            No follow-up
+                          </span>
+                        )}
+                      </td>
 
                       <td className="px-5 py-4">
                         <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${statusStyles[activity.status] || statusStyles.OPEN}`}>

@@ -11,6 +11,7 @@ import {
   Loader2,
   Eye,
   Building2,
+  Home
 } from "lucide-react";
 
 export default function QuotationsClient() {
@@ -105,29 +106,39 @@ export default function QuotationsClient() {
   return (
     <div className="min-h-screen bg-[#f5f7fa]">
       <main className="mx-auto max-w-[1500px] p-5 md:p-8">
-        <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div>
-            <p className="mb-1 text-sm font-medium text-slate-400">
-              Commercial / Quotations
-            </p>
+       <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+  <div>
+    <p className="mb-1 text-sm font-medium text-slate-400">
+      Commercial / Quotations
+    </p>
 
-            <h1 className="text-2xl font-bold text-[#062F5B] md:text-3xl">
-              Quotations
-            </h1>
+    <h1 className="text-2xl font-bold text-[#062F5B] md:text-3xl">
+      Quotations
+    </h1>
 
-            <p className="mt-2 text-sm text-slate-500">
-              Create, manage, and track customer quotations.
-            </p>
-          </div>
+    <p className="mt-2 text-sm text-slate-500">
+      Create, manage, and track customer quotations.
+    </p>
+  </div>
 
-          <Link
-            href="/quotations/new"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#062F5B] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0a427b]"
-          >
-            <Plus size={18} />
-            New Quotation
-          </Link>
-        </div>
+  <div className="flex flex-wrap items-center gap-3">
+    <Link
+      href="/"
+      className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-[#062F5B] transition hover:bg-slate-50"
+    >
+      <Home size={18} />
+      Home
+    </Link>
+
+    <Link
+      href="/quotations/new"
+      className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#062F5B] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0a427b]"
+    >
+      <Plus size={18} />
+      New Quotation
+    </Link>
+  </div>
+</div>
 
         <div className="mb-7 grid grid-cols-1 gap-4 sm:grid-cols-3">
           <SummaryCard

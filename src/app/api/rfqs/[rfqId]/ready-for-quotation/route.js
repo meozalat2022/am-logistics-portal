@@ -4,6 +4,12 @@ import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import {
+  SAL_SERVICE_RULES,
+  getDefaultSALCalendar,
+  validateSALCalendar,
+  calculateSALDeadline,
+} from "@/lib/sal-calendar";
 
 const OPERATIONS_ROLES = [
   "SUPER_ADMIN",
@@ -11,8 +17,6 @@ const OPERATIONS_ROLES = [
 ];
 
 export async function POST(request, { params }) {
-  request.headers.get("cookie");
-
   try {
     const session = await getServerSession(authOptions);
 
@@ -69,6 +73,7 @@ export async function POST(request, { params }) {
               services: {
                 select: {
                   id: true,
+                  serviceType: true,
                 },
               },
             },
@@ -137,6 +142,124 @@ export async function POST(request, { params }) {
         throw new Error("INVALID_CUSTOMER_EVIDENCE");
       }
 
+      const services = rfq.shipments.flatMap(
+        (shipment) => shipment.services
+      );
+
+      for (const service of services) {
+        if (!SAL_SERVICE_RULES[service.serviceType]) {
+          throw new Error("UNSUPPORTED_SERVICE_TYPE");
+        }
+      }
+
+      const [savedCalendar, holidays] = await Promise.all([
+        tx.sALCalendarSettings.findUnique({
+          where: { id: "default" },
+        }),
+        tx.sALPublicHoliday.findMany({
+          select: {
+            date: true,
+            name: true,
+          },
+          orderBy: {
+            date: "asc",
+          },
+        }),
+      ]);
+
+      const calendar = savedCalendar
+        ? {
+            timeZone: savedCalendar.timeZone,
+            workingDays: savedCalendar.workingDays,
+            openingTime: savedCalendar.openingTime,
+            closingTime: savedCalendar.closingTime,
+          }
+        : getDefaultSALCalendar();
+
+      validateSALCalendar(calendar);
+
+      const receivedAt = new Date();
+
+      const calendarSnapshot = {
+        ...calendar,
+        snapshotAt: receivedAt.toISOString(),
+        publicHolidays: holidays.map((holiday) => ({
+          date: new Date(holiday.date)
+            .toISOString()
+            .slice(0, 10),
+          name: holiday.name,
+        })),
+      };
+
+      const createdCases = [];
+
+      for (const service of services) {
+        const deadlineResult = calculateSALDeadline({
+          serviceType: service.serviceType,
+          startAt: receivedAt,
+          calendar,
+          holidays,
+        });
+
+        const salCase = await tx.sALCase.create({
+          data: {
+            rfqShipmentServiceId: service.id,
+            serviceCategory: deadlineResult.category,
+            clockType: deadlineResult.clockType,
+            slaTargetMinutes: deadlineResult.slaTargetMinutes,
+            completeReceivedAt: receivedAt,
+            deadlineAt: deadlineResult.deadlineAt,
+            status: "READY",
+            calendarSnapshot,
+            events: {
+              create: [
+                {
+                  eventType: "CASE_CREATED",
+                  eventAt: receivedAt,
+                  actorId: session.user.id,
+                  notes:
+                    "SAL case created when the RFQ was confirmed ready for quotation.",
+                  details: {
+                    rfqId: rfq.id,
+                    rfqReference: rfq.reference,
+                    rfqShipmentServiceId: service.id,
+                    serviceType: service.serviceType,
+                  },
+                },
+                {
+                  eventType: "COMPLETE_REQUEST_RECEIVED",
+                  eventAt: receivedAt,
+                  actorId: session.user.id,
+                  notes:
+                    "Operations confirmed receipt of a complete and actionable service request.",
+                  details: {
+                    serviceType: service.serviceType,
+                    serviceCategory: deadlineResult.category,
+                    clockType: deadlineResult.clockType,
+                    slaTargetMinutes:
+                      deadlineResult.slaTargetMinutes,
+                    deadlineAt:
+                      deadlineResult.deadlineAt?.toISOString() || null,
+                  },
+                },
+              ],
+            },
+          },
+          select: {
+            id: true,
+            rfqShipmentServiceId: true,
+            serviceCategory: true,
+            clockType: true,
+            slaTargetMinutes: true,
+            completeReceivedAt: true,
+            deadlineAt: true,
+            status: true,
+          },
+        });
+
+        createdCases.push(salCase);
+      }
+
       const updated = await tx.rFQ.updateMany({
         where: {
           id: rfq.id,
@@ -144,7 +267,7 @@ export async function POST(request, { params }) {
         },
         data: {
           status: "READY_FOR_QUOTATION",
-          lastMeaningfulActivityAt: new Date(),
+          lastMeaningfulActivityAt: receivedAt,
         },
       });
 
@@ -167,11 +290,13 @@ export async function POST(request, { params }) {
         id: rfq.id,
         reference: rfq.reference,
         status: "READY_FOR_QUOTATION",
+        salCases: createdCases,
       };
     });
 
     return NextResponse.json({
-      message: "RFQ marked as ready for quotation successfully.",
+      message:
+        "RFQ marked as ready for quotation and SAL cases created successfully.",
       rfq: result,
     });
   } catch (error) {
@@ -215,6 +340,51 @@ export async function POST(request, { params }) {
         message:
           "The RFQ status changed during this operation. Refresh and try again.",
       },
+      UNSUPPORTED_SERVICE_TYPE: {
+        status: 409,
+        message:
+          "One or more RFQ services do not have an approved SAL configuration.",
+      },
+      INVALID_CALENDAR_SETTINGS: {
+        status: 500,
+        message:
+          "The SAL calendar settings are invalid. Please review the calendar configuration.",
+      },
+      INVALID_CALENDAR_HOURS: {
+        status: 500,
+        message:
+          "The SAL calendar opening and closing times are invalid.",
+      },
+      INVALID_CALENDAR_TIME_ZONE: {
+        status: 500,
+        message:
+          "The SAL calendar time zone is invalid.",
+      },
+      INVALID_CALENDAR_TIME: {
+        status: 500,
+        message:
+          "The SAL calendar contains an invalid time value.",
+      },
+      CALENDAR_TIME_CONVERSION_FAILED: {
+        status: 500,
+        message:
+          "The SAL deadline could not be calculated using the configured time zone.",
+      },
+      INVALID_SLA_INPUT: {
+        status: 500,
+        message:
+          "The SAL deadline calculation received invalid input.",
+      },
+      INVALID_HOLIDAY_DATE: {
+        status: 500,
+        message:
+          "A configured public holiday has an invalid date.",
+      },
+      SAL_DEADLINE_CALCULATION_LIMIT: {
+        status: 500,
+        message:
+          "The SAL deadline could not be calculated within the allowed calendar range.",
+      },
     };
 
     const knownError = errors[error.message];
@@ -226,7 +396,10 @@ export async function POST(request, { params }) {
       );
     }
 
-    console.error("POST RFQ ready-for-quotation error:", error);
+    console.error(
+      "POST RFQ ready-for-quotation error:",
+      error
+    );
 
     return NextResponse.json(
       { error: "Failed to mark RFQ as ready for quotation." },

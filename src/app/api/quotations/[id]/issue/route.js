@@ -43,13 +43,13 @@ function serializeQuotation(quotation, issuedAt, validUntil) {
 
         contact: quotation.contact
             ? {
-                  id: quotation.contact.id,
-                  fullName: quotation.contact.fullName,
-                  jobTitle: quotation.contact.jobTitle,
-                  email: quotation.contact.email,
-                  phone: quotation.contact.phone,
-                  mobile: quotation.contact.mobile,
-              }
+                id: quotation.contact.id,
+                fullName: quotation.contact.fullName,
+                jobTitle: quotation.contact.jobTitle,
+                email: quotation.contact.email,
+                phone: quotation.contact.phone,
+                mobile: quotation.contact.mobile,
+            }
             : null,
 
         customerSnapshot: {
@@ -157,6 +157,13 @@ export async function POST(request, { params }) {
                             orderBy: {
                                 sortOrder: "asc",
                             },
+                            include: {
+                                rfqServiceLinks: {
+                                    select: {
+                                        rfqShipmentServiceId: true,
+                                    },
+                                },
+                            },
                         },
                         approvals: true,
                         snapshot: true,
@@ -240,35 +247,107 @@ export async function POST(request, { params }) {
                     },
                 });
 
-                // Update the source RFQ only when the quotation is successfully issued.
+                // Complete the SLA cases covered by this issued quotation.
 if (quotation.rfqId) {
-    const rfqUpdate = await tx.rFQ.updateMany({
-        where: {
-            id: quotation.rfqId,
-            status: "READY_FOR_QUOTATION",
-        },
-        data: {
-            status: "QUOTED",
-        },
-    });
+    const rfqServiceIds = [
+        ...new Set(
+            quotation.items.flatMap((item) =>
+                item.rfqServiceLinks.map(
+                    (link) => link.rfqShipmentServiceId
+                )
+            )
+        ),
+    ];
 
-    // If another quotation has already moved this RFQ to QUOTED,
-    // allow issuance. Any other status must prevent issuance.
-    if (rfqUpdate.count === 0) {
-        const sourceRFQ = await tx.rFQ.findUnique({
+    if (rfqServiceIds.length > 0) {
+        const salCases = await tx.sALCase.findMany({
             where: {
-                id: quotation.rfqId,
+                rfqShipmentServiceId: {
+                    in: rfqServiceIds,
+                },
+                status: {
+                    in: ["READY", "IN_PROGRESS"],
+                },
+                deliveredAt: null,
             },
             select: {
-                status: true,
+                id: true,
+                rfqShipmentServiceId: true,
+                serviceCategory: true,
             },
         });
 
-        if (sourceRFQ?.status !== "QUOTED") {
-            throw new Error("RFQ_NOT_AVAILABLE_FOR_QUOTATION");
+        for (const salCase of salCases) {
+            const completion = await tx.sALCase.updateMany({
+                where: {
+                    id: salCase.id,
+                    status: {
+                        in: ["READY", "IN_PROGRESS"],
+                    },
+                    deliveredAt: null,
+                },
+                data: {
+                    status: "COMPLETED",
+                    deliveredAt: issuedAt,
+                },
+            });
+
+            // Create the event only when this transaction
+            // successfully completes the SLA case.
+            if (completion.count === 1) {
+                await tx.sALEvent.create({
+                    data: {
+                        salCaseId: salCase.id,
+                        eventType: "QUOTATION_DELIVERED",
+                        eventAt: issuedAt,
+                        actorId: session.user.id,
+                        notes:
+                            "SLA case completed when the linked quotation was successfully issued.",
+                        details: {
+                            quotationId: quotation.id,
+                            quotationReference: quotation.reference,
+                            rfqId: quotation.rfqId,
+                            rfqShipmentServiceId:
+                                salCase.rfqShipmentServiceId,
+                            serviceCategory: salCase.serviceCategory,
+                            issuedAt: issuedAt.toISOString(),
+                        },
+                    },
+                });
+            }
         }
     }
 }
+
+                // Update the source RFQ only when the quotation is successfully issued.
+                if (quotation.rfqId) {
+                    const rfqUpdate = await tx.rFQ.updateMany({
+                        where: {
+                            id: quotation.rfqId,
+                            status: "READY_FOR_QUOTATION",
+                        },
+                        data: {
+                            status: "QUOTED",
+                        },
+                    });
+
+                    // If another quotation has already moved this RFQ to QUOTED,
+                    // allow issuance. Any other status must prevent issuance.
+                    if (rfqUpdate.count === 0) {
+                        const sourceRFQ = await tx.rFQ.findUnique({
+                            where: {
+                                id: quotation.rfqId,
+                            },
+                            select: {
+                                status: true,
+                            },
+                        });
+
+                        if (sourceRFQ?.status !== "QUOTED") {
+                            throw new Error("RFQ_NOT_AVAILABLE_FOR_QUOTATION");
+                        }
+                    }
+                }
 
                 return {
                     reference: quotation.reference,
@@ -352,14 +431,14 @@ if (quotation.rfqId) {
 
 
         if (error.message === "RFQ_NOT_AVAILABLE_FOR_QUOTATION") {
-    return NextResponse.json(
-        {
-            message:
-                "The source RFQ is no longer available for quotation issuance.",
-        },
-        { status: 409 }
-    );
-}
+            return NextResponse.json(
+                {
+                    message:
+                        "The source RFQ is no longer available for quotation issuance.",
+                },
+                { status: 409 }
+            );
+        }
 
         console.error("POST quotation issue error:", error);
 

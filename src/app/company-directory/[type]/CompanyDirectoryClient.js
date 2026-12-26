@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-    Building2,
+  Building2,
   Search,
   RefreshCw,
   Users,
@@ -11,6 +11,7 @@ import {
   AlertCircle,
   Plus,
   X,
+  Home,
   Pencil,
   Trash2,
   ArrowLeft,
@@ -367,54 +368,63 @@ export default function CompanyDirectoryClient({ config }) {
   return (
     <div className="space-y-6 p-6 lg:p-8">
       {/* Page Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="mb-2 text-sm text-gray-500">
-            Company Directories / {config.title}
-          </div>
+      {/* Page Header */}
+<div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+  <div>
+    <div className="mb-2 text-sm text-gray-500">
+      Company Directories / {config.title}
+    </div>
 
-          <h1 className="text-2xl font-bold text-[#062F5B]">
-            {config.title}
-          </h1>
+    <h1 className="text-2xl font-bold text-[#062F5B]">
+      {config.title}
+    </h1>
 
-          <p className="mt-1 text-sm text-gray-500">
-            {config.description}
-          </p>
-        </div>
+    <p className="mt-1 text-sm text-gray-500">
+      {config.description}
+    </p>
+  </div>
 
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={openExistingModal}
-            className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#062F5B] bg-white px-4 py-2.5 text-sm font-medium text-[#062F5B] transition hover:bg-blue-50"
-          >
-            <Search size={16} />
-            Add Existing
-          </button>
+  <div className="flex flex-wrap gap-2">
+    <Link
+      href="/"
+      className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-[#062F5B] transition hover:bg-gray-50"
+    >
+      <Home size={16} />
+      Home
+    </Link>
 
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#062F5B] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#0a427a]"
-          >
-            <Plus size={17} />
-            Add New Company
-          </button>
+    <button
+      type="button"
+      onClick={openExistingModal}
+      className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#062F5B] bg-white px-4 py-2.5 text-sm font-medium text-[#062F5B] transition hover:bg-blue-50"
+    >
+      <Search size={16} />
+      Add Existing
+    </button>
 
-          <button
-            type="button"
-            onClick={() => fetchCompanies(true)}
-            disabled={loading || refreshing}
-            className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-50"
-          >
-            <RefreshCw
-              size={16}
-              className={refreshing ? "animate-spin" : ""}
-            />
-            Refresh
-          </button>
-        </div>
-      </div>
+    <button
+      type="button"
+      onClick={openCreateModal}
+      className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#062F5B] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#0a427a]"
+    >
+      <Plus size={17} />
+      Add New Company
+    </button>
+
+    <button
+      type="button"
+      onClick={() => fetchCompanies(true)}
+      disabled={loading || refreshing}
+      className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-50"
+    >
+      <RefreshCw
+        size={16}
+        className={refreshing ? "animate-spin" : ""}
+      />
+      Refresh
+    </button>
+  </div>
+</div>
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -498,12 +508,12 @@ export default function CompanyDirectoryClient({ config }) {
                   return (
                     <tr key={company.id} className="transition hover:bg-gray-50">
                       <td className="px-5 py-4">
-<Link
-  href={`/company-directory/${config.type}/${company.id}`}
-  className="font-semibold text-[#062F5B] hover:text-blue-700 hover:underline"
->
-  {company.companyName}
-</Link>                        {company.country && (
+                        <Link
+                          href={`/company-directory/${config.type}/${company.id}`}
+                          className="font-semibold text-[#062F5B] hover:text-blue-700 hover:underline"
+                        >
+                          {company.companyName}
+                        </Link>                        {company.country && (
                           <div className="mt-1 text-xs text-gray-500">{company.country}</div>
                         )}
                       </td>
@@ -542,11 +552,10 @@ export default function CompanyDirectoryClient({ config }) {
                       <td className="px-5 py-4 text-center text-gray-700">{company._count?.operations || 0}</td>
 
                       <td className="px-5 py-4 text-center">
-                        <span className={`inline-flex rounded-full px-3 py-1 text-xs font-medium ${
-                          company.isActive
+                        <span className={`inline-flex rounded-full px-3 py-1 text-xs font-medium ${company.isActive
                             ? "bg-green-50 text-green-700"
                             : "bg-gray-100 text-gray-500"
-                        }`}>
+                          }`}>
                           {company.isActive ? "Active" : "Inactive"}
                         </span>
                       </td>

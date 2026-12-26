@@ -2,7 +2,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-
+import { Home } from "lucide-react";
+import Link from "next/link";
 
 const REPORT_SECTIONS = {
     SUPER_ADMIN: [
@@ -2068,8 +2069,8 @@ function RfqConversionReport({ userRole }) {
                                                 <td className="px-4 py-3">
                                                     <span
                                                         className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${rfq.converted
-                                                                ? "bg-green-50 text-green-700"
-                                                                : "bg-amber-50 text-amber-700"
+                                                            ? "bg-green-50 text-green-700"
+                                                            : "bg-amber-50 text-amber-700"
                                                             }`}
                                                     >
                                                         {rfq.converted
@@ -2409,16 +2410,15 @@ function CashCollectionReport({ userRole }) {
                                     Variance from Target
                                 </p>
 
-                                <p className={`mt-1 text-xl font-bold ${
-                                    summary?.varianceFromTarget === null ||
+                                <p className={`mt-1 text-xl font-bold ${summary?.varianceFromTarget === null ||
                                     summary?.varianceFromTarget === undefined
-                                        ? "text-gray-500"
-                                        : summary.varianceFromTarget >= 0
-                                            ? "text-green-700"
-                                            : "text-red-700"
-                                }`}>
+                                    ? "text-gray-500"
+                                    : summary.varianceFromTarget >= 0
+                                        ? "text-green-700"
+                                        : "text-red-700"
+                                    }`}>
                                     {summary?.varianceFromTarget === null ||
-                                    summary?.varianceFromTarget === undefined
+                                        summary?.varianceFromTarget === undefined
                                         ? "—"
                                         : `${summary.varianceFromTarget > 0 ? "+" : ""}${summary.varianceFromTarget.toFixed(2)} pp`}
                                 </p>
@@ -2439,11 +2439,10 @@ function CashCollectionReport({ userRole }) {
                                     Missing Exchange Rates
                                 </p>
 
-                                <p className={`mt-1 text-xl font-bold ${
-                                    (summary?.missingExchangeRateCount || 0) > 0
-                                        ? "text-red-700"
-                                        : "text-green-700"
-                                }`}>
+                                <p className={`mt-1 text-xl font-bold ${(summary?.missingExchangeRateCount || 0) > 0
+                                    ? "text-red-700"
+                                    : "text-green-700"
+                                    }`}>
                                     {summary?.missingExchangeRateCount ?? 0}
                                 </p>
                             </div>
@@ -2587,13 +2586,12 @@ function CashCollectionReport({ userRole }) {
                                                     {item.target}%
                                                 </td>
 
-                                                <td className={`px-5 py-3 text-right font-medium ${
-                                                    item.varianceFromTarget === null
-                                                        ? "text-gray-500"
-                                                        : item.varianceFromTarget >= 0
-                                                            ? "text-green-700"
-                                                            : "text-red-700"
-                                                }`}>
+                                                <td className={`px-5 py-3 text-right font-medium ${item.varianceFromTarget === null
+                                                    ? "text-gray-500"
+                                                    : item.varianceFromTarget >= 0
+                                                        ? "text-green-700"
+                                                        : "text-red-700"
+                                                    }`}>
                                                     {item.varianceFromTarget === null
                                                         ? "—"
                                                         : `${item.varianceFromTarget > 0 ? "+" : ""}${item.varianceFromTarget.toFixed(2)} pp`}
@@ -2761,11 +2759,10 @@ function CashCollectionReport({ userRole }) {
                                                 </td>
 
                                                 <td className="px-4 py-3">
-                                                    <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${
-                                                        item.dataStatus === "COMPLETE"
-                                                            ? "bg-green-50 text-green-700"
-                                                            : "bg-red-50 text-red-700"
-                                                    }`}>
+                                                    <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${item.dataStatus === "COMPLETE"
+                                                        ? "bg-green-50 text-green-700"
+                                                        : "bg-red-50 text-red-700"
+                                                        }`}>
                                                         {item.dataStatus === "COMPLETE"
                                                             ? "Complete"
                                                             : "Missing FX"}
@@ -3331,6 +3328,1419 @@ function ManagementOverviewReport() {
 
 
 
+
+function OperationsReports() {
+    const [fromDate, setFromDate] = useState("");
+    const [toDate, setToDate] = useState("");
+    const [appliedFilters, setAppliedFilters] = useState({
+        from: "",
+        to: "",
+    });
+
+    const [report, setReport] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
+    useEffect(() => {
+        const controller = new AbortController();
+
+        async function loadReport() {
+            setLoading(true);
+            setError("");
+
+            try {
+                const params = new URLSearchParams();
+
+                if (appliedFilters.from) {
+                    params.set("from", appliedFilters.from);
+                }
+
+                if (appliedFilters.to) {
+                    params.set("to", appliedFilters.to);
+                }
+
+                const queryString = params.toString();
+                const url = queryString
+                    ? `/api/reports/operations?${queryString}`
+                    : "/api/reports/operations";
+
+                const response = await fetch(url, {
+                    method: "GET",
+                    cache: "no-store",
+                    signal: controller.signal,
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        data.message || "Unable to load Operations Reports."
+                    );
+                }
+
+                setReport(data);
+            } catch (err) {
+                if (err.name !== "AbortError") {
+                    setError(err.message || "An unexpected error occurred.");
+                    setReport(null);
+                }
+            } finally {
+                if (!controller.signal.aborted) {
+                    setLoading(false);
+                }
+            }
+        }
+
+        loadReport();
+
+        return () => controller.abort();
+    }, [appliedFilters]);
+
+    const handleApplyFilters = () => {
+        if (fromDate && toDate && fromDate > toDate) {
+            setError("The start date cannot be later than the end date.");
+            return;
+        }
+
+        setAppliedFilters({
+            from: fromDate,
+            to: toDate,
+        });
+    };
+
+    const handleResetFilters = () => {
+        setFromDate("");
+        setToDate("");
+        setAppliedFilters({
+            from: "",
+            to: "",
+        });
+    };
+
+    const snapshot = report?.snapshot;
+    const operations = snapshot?.operations;
+    const services = snapshot?.services;
+    const workload = snapshot?.workload;
+    const shipments = snapshot?.shipmentMonitoring;
+    const period = report?.period;
+    const sal = snapshot?.sal;
+
+    const formatStatus = (value) =>
+        String(value || "UNKNOWN").replaceAll("_", " ");
+
+    const DistributionTable = ({ title, items, labelKey }) => (
+        <div className="rounded-xl border border-gray-200 bg-white p-5">
+            <h3 className="mb-4 text-base font-semibold text-[#062F5B]">
+                {title}
+            </h3>
+
+            {!items?.length ? (
+                <EmptyState message="No data available." />
+            ) : (
+                <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                        <thead>
+                            <tr className="border-b border-gray-200 text-left text-xs text-gray-500">
+                                <th className="py-3 pr-4 font-medium">
+                                    {labelKey === "status" ? "Status" : "Category"}
+                                </th>
+                                <th className="py-3 text-right font-medium">
+                                    Count
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {items.map((item) => (
+                                <tr
+                                    key={item[labelKey]}
+                                    className="border-b border-gray-100 last:border-0"
+                                >
+                                    <td className="py-3 pr-4 font-medium text-gray-700">
+                                        {formatStatus(item[labelKey])}
+                                    </td>
+                                    <td className="py-3 text-right font-semibold text-[#062F5B]">
+                                        {item.count}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+
+
+
+            )}
+
+            
+        </div>
+
+
+    );
+
+    const ShipmentTable = ({ title, items, dateField }) => (
+        <div className="rounded-xl border border-gray-200 bg-white p-5">
+            <h3 className="mb-4 text-base font-semibold text-[#062F5B]">
+                {title}
+                <span className="ml-2 text-sm font-normal text-gray-500">
+                    ({items?.length || 0})
+                </span>
+            </h3>
+
+            {!items?.length ? (
+                <EmptyState message="No services in this category." />
+            ) : (
+                <div className="overflow-x-auto">
+                    <table className="w-full min-w-[760px] text-sm">
+                        <thead>
+                            <tr className="border-b border-gray-200 text-left text-xs text-gray-500">
+                                <th className="py-3 pr-3 font-medium">Operation</th>
+                                <th className="py-3 pr-3 font-medium">Customer</th>
+                                <th className="py-3 pr-3 font-medium">Service</th>
+                                <th className="py-3 pr-3 font-medium">Route</th>
+                                <th className="py-3 pr-3 font-medium">Status</th>
+                                <th className="py-3 font-medium">
+                                    {dateField === "etd" ? "ETD" : "ETA"}
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {items.map((item) => (
+                                <tr
+                                    key={item.id}
+                                    className="border-b border-gray-100 last:border-0"
+                                >
+                                    <td className="py-3 pr-3 font-semibold text-[#062F5B]">
+                                        {item.operation?.reference || "—"}
+                                    </td>
+                                    <td className="py-3 pr-3 text-gray-700">
+                                        {item.operation?.company?.companyName || "—"}
+                                    </td>
+                                    <td className="py-3 pr-3 text-gray-700">
+                                        {formatStatus(item.serviceType)}
+                                    </td>
+                                    <td className="py-3 pr-3 text-gray-700">
+                                        {item.origin || "—"} → {item.destination || "—"}
+                                    </td>
+                                    <td className="py-3 pr-3 text-gray-700">
+                                        {formatStatus(item.status)}
+                                    </td>
+                                    <td className="py-3 whitespace-nowrap text-gray-700">
+                                        {formatDate(item[dateField])}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+        </div>
+    );
+
+    if (loading) {
+        return (
+            <div className="rounded-xl border border-gray-200 bg-white p-10 text-center">
+                <p className="text-sm text-gray-500">
+                    Loading Operations Reports...
+                </p>
+            </div>
+        );
+    }
+
+    if (error && !report) {
+        return (
+            <div className="rounded-xl border border-red-200 bg-red-50 p-5">
+                <p className="text-sm font-medium text-red-700">{error}</p>
+                <button
+                    type="button"
+                    onClick={() => setAppliedFilters({ ...appliedFilters })}
+                    className="mt-3 text-sm font-semibold text-red-700 underline"
+                >
+                    Retry
+                </button>
+            </div>
+        );
+    }
+
+    return (
+        <div className="space-y-8">
+            {/* DATE FILTERS */}
+            <section className="rounded-xl border border-gray-200 bg-white p-5">
+                <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+                    <div>
+                        <h2 className="text-lg font-semibold text-[#062F5B]">
+                            Operations Reports
+                        </h2>
+                        <p className="mt-1 text-sm text-gray-500">
+                            Operational activity and current workload overview.
+                            Period: {report?.filters?.from} to {report?.filters?.to} (UTC)
+                        </p>
+                    </div>
+
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                        <div>
+                            <label className="mb-1 block text-xs font-medium text-gray-600">
+                                From
+                            </label>
+                            <input
+                                type="date"
+                                value={fromDate}
+                                onChange={(e) => setFromDate(e.target.value)}
+                                className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                            />
+                        </div>
+
+                        <div>
+                            <label className="mb-1 block text-xs font-medium text-gray-600">
+                                To
+                            </label>
+                            <input
+                                type="date"
+                                value={toDate}
+                                onChange={(e) => setToDate(e.target.value)}
+                                className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                            />
+                        </div>
+
+                        <button
+                            type="button"
+                            onClick={handleApplyFilters}
+                            className="rounded-lg bg-[#062F5B] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0A447F]"
+                        >
+                            Apply
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={handleResetFilters}
+                            className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+                        >
+                            Reset
+                        </button>
+                    </div>
+                </div>
+
+                {error && (
+                    <p className="mt-3 text-sm text-red-600">{error}</p>
+                )}
+            </section>
+
+            {/* OPERATIONS OVERVIEW */}
+            <section>
+                <h3 className="mb-4 text-base font-semibold text-[#062F5B]">
+                    Operations Overview
+                </h3>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <SummaryCard
+                        title="Total Operations"
+                        value={operations?.total ?? 0}
+                        description="All operations in the system."
+                    />
+                    <SummaryCard
+                        title="Active Operations"
+                        value={operations?.active ?? 0}
+                        description="Open, in progress and on hold."
+                    />
+                    <SummaryCard
+                        title="Completed Operations"
+                        value={operations?.completed ?? 0}
+                        description="Currently completed."
+                    />
+                    <SummaryCard
+                        title="Cancelled Operations"
+                        value={operations?.cancelled ?? 0}
+                        description="Currently cancelled."
+                    />
+                </div>
+            </section>
+
+            {/* PERIOD ACTIVITY */}
+            <section>
+                <h3 className="mb-4 text-base font-semibold text-[#062F5B]">
+                    Activity During Selected Period
+                </h3>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <SummaryCard
+                        title="Operations Opened"
+                        value={period?.operationsOpened ?? 0}
+                        description="Operations created within the selected date range."
+                    />
+                    <SummaryCard
+                        title="Services Created"
+                        value={period?.servicesCreated ?? 0}
+                        description="Non-archived services created within the selected period."
+                    />
+                </div>
+            </section>
+
+            {/* STATUS AND SERVICE ANALYSIS */}
+            <section>
+                <h3 className="mb-4 text-base font-semibold text-[#062F5B]">
+                    Status and Service Analysis
+                </h3>
+
+                <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+                    <DistributionTable
+                        title="Operation Status Distribution"
+                        items={operations?.statusDistribution}
+                        labelKey="status"
+                    />
+
+                    <DistributionTable
+                        title="Service Status Distribution"
+                        items={services?.statusDistribution}
+                        labelKey="status"
+                    />
+
+                    <DistributionTable
+                        title="Service Type Distribution"
+                        items={services?.typeDistribution}
+                        labelKey="serviceType"
+                    />
+                </div>
+            </section>
+
+            {/* SHIPMENT MONITORING */}
+            <section>
+                <h3 className="mb-4 text-base font-semibold text-[#062F5B]">
+                    Shipment Monitoring
+                </h3>
+
+                <div className="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <SummaryCard
+                        title="Upcoming Departures"
+                        value={shipments?.upcomingDepartures ?? 0}
+                        description="Active services with upcoming ETDs."
+                    />
+                    <SummaryCard
+                        title="Upcoming Arrivals"
+                        value={shipments?.upcomingArrivals ?? 0}
+                        description="Active services with upcoming ETAs."
+                    />
+                    <SummaryCard
+                        title="Overdue Departures"
+                        value={shipments?.overdueDepartures ?? 0}
+                        description="Pending or booked services past ETD."
+                    />
+                    <SummaryCard
+                        title="Overdue Arrivals"
+                        value={shipments?.overdueArrivals ?? 0}
+                        description="Services past ETA without arrival completion."
+                    />
+                </div>
+
+                <div className="space-y-5">
+                    <ShipmentTable
+                        title="Overdue Departures"
+                        items={shipments?.overdueDepartureServices}
+                        dateField="etd"
+                    />
+
+                    <ShipmentTable
+                        title="Overdue Arrivals"
+                        items={shipments?.overdueArrivalServices}
+                        dateField="eta"
+                    />
+
+                    <ShipmentTable
+                        title="Upcoming Departures"
+                        items={shipments?.upcomingDepartureServices}
+                        dateField="etd"
+                    />
+
+                    <ShipmentTable
+                        title="Upcoming Arrivals"
+                        items={shipments?.upcomingArrivalServices}
+                        dateField="eta"
+                    />
+                </div>
+            </section>
+
+            {/* OPERATIONS WORKLOAD */}
+            <section>
+                <h3 className="mb-4 text-base font-semibold text-[#062F5B]">
+                    Operations Workload
+                </h3>
+
+                <div className="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <SummaryCard
+                        title="Services with an Assignee"
+                        value={workload?.assignedServices ?? 0}
+                        description="Active services assigned to any user."
+                    />
+                    <SummaryCard
+                        title="Unassigned Services"
+                        value={workload?.unassignedServices ?? 0}
+                        description="Active services without an assigned user."
+                    />
+                </div>
+
+                <div className="rounded-xl border border-gray-200 bg-white p-5">
+                    <h3 className="mb-4 text-base font-semibold text-[#062F5B]">
+                        Operational Team Workload
+                    </h3>
+
+                    {!workload?.teamMembers?.length ? (
+                        <EmptyState message="No active Operations Managers or Operations Specialists currently have assigned services." />
+                    ) : (
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-sm">
+                                <thead>
+                                    <tr className="border-b border-gray-200 text-left text-xs text-gray-500">
+                                        <th className="py-3 pr-4 font-medium">Team Member</th>
+                                        <th className="py-3 pr-4 font-medium">Role</th>
+                                        <th className="py-3 pr-4 text-right font-medium">Assigned Services</th>
+                                        <th className="py-3 text-right font-medium">Assigned Operations</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {workload.teamMembers.map((member) => (
+                                        <tr
+                                            key={member.userId}
+                                            className="border-b border-gray-100 last:border-0"
+                                        >
+                                            <td className="py-3 pr-4 font-medium text-gray-800">
+                                                {member.name || "—"}
+                                            </td>
+                                            <td className="py-3 pr-4 text-gray-600">
+                                                {formatStatus(member.role)}
+                                            </td>
+                                            <td className="py-3 pr-4 text-right font-semibold text-[#062F5B]">
+                                                {member.assignedServices}
+                                            </td>
+                                            <td className="py-3 text-right font-semibold text-[#062F5B]">
+                                                {member.assignedOperations}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </div>
+            </section>
+            {/* SERVICE LEVEL AGREEMENT (SAL) */}
+            <section>
+                <div className="mb-4">
+                    <h3 className="text-base font-semibold text-[#062F5B]">
+                        Service Level Agreement (SAL) Performance
+                    </h3>
+
+                    <p className="mt-1 text-sm text-gray-500">
+                        Quotation delivery performance measured from the
+                        date Operations confirms an RFQ is complete and actionable.
+                        IOR is excluded from SLA scoring.
+                    </p>
+                </div>
+
+                <div className="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <SummaryCard
+                        title="SLA Achievement"
+                        value={
+                            sal?.overall?.achievementRate != null
+                                ? `${sal.overall.achievementRate}%`
+                                : "N/A"
+                        }
+                        description={`Target: ${sal?.targetAchievementRate ?? 95}%`}
+                    />
+
+                    <SummaryCard
+                        title="SLA Achieved"
+                        value={sal?.overall?.slaAchieved ?? 0}
+                        description="Cases delivered within their SLA deadlines."
+                    />
+
+                    <SummaryCard
+                        title="SLA Breached"
+                        value={sal?.overall?.slaBreached ?? 0}
+                        description="Cases delivered late or still overdue."
+                    />
+
+                    <SummaryCard
+                        title="Pending Not Yet Due"
+                        value={sal?.overall?.pendingNotYetDue ?? 0}
+                        description="Cases still within their SLA deadlines."
+                    />
+                </div>
+
+                <div className="mb-5 rounded-xl border border-gray-200 bg-white p-5">
+                    <h4 className="mb-4 font-semibold text-[#062F5B]">
+                        Overall SAL Summary
+                    </h4>
+
+                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                        <div>
+                            <p className="text-xs text-gray-500">
+                                Eligible Cases
+                            </p>
+                            <p className="mt-1 text-xl font-bold text-[#062F5B]">
+                                {sal?.overall?.slaEligibleCases ?? 0}
+                            </p>
+                        </div>
+
+                        <div>
+                            <p className="text-xs text-gray-500">
+                                Pending Overdue
+                            </p>
+                            <p className="mt-1 text-xl font-bold text-red-600">
+                                {sal?.overall?.pendingOverdue ?? 0}
+                            </p>
+                        </div>
+
+                        <div>
+                            <p className="text-xs text-gray-500">
+                                Approved Exclusions
+                            </p>
+                            <p className="mt-1 text-xl font-bold text-gray-800">
+                                {sal?.overall?.approvedExclusions ?? 0}
+                            </p>
+                        </div>
+
+                        <div>
+                            <p className="text-xs text-gray-500">
+                                Missing Deadline
+                            </p>
+                            <p className="mt-1 text-xl font-bold text-gray-800">
+                                {sal?.overall?.missingDeadline ?? 0}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+                    <div className="border-b border-gray-200 px-5 py-4">
+                        <h4 className="font-semibold text-[#062F5B]">
+                            SLA Performance by Service Category
+                        </h4>
+
+                        <p className="mt-1 text-sm text-gray-500">
+                            Each service category is measured independently.
+                        </p>
+                    </div>
+
+                    <div className="overflow-x-auto">
+                        <table className="w-full min-w-[850px] text-sm">
+                            <thead className="bg-gray-50 text-xs text-gray-500">
+                                <tr>
+                                    <th className="px-5 py-3 text-left font-semibold">
+                                        Service Category
+                                    </th>
+                                    <th className="px-5 py-3 text-right font-semibold">
+                                        Total Cases
+                                    </th>
+                                    <th className="px-5 py-3 text-right font-semibold">
+                                        Eligible
+                                    </th>
+                                    <th className="px-5 py-3 text-right font-semibold">
+                                        Achieved
+                                    </th>
+                                    <th className="px-5 py-3 text-right font-semibold">
+                                        Breached
+                                    </th>
+                                    <th className="px-5 py-3 text-right font-semibold">
+                                        Pending
+                                    </th>
+                                    <th className="px-5 py-3 text-right font-semibold">
+                                        Achievement
+                                    </th>
+                                </tr>
+                            </thead>
+
+                            <tbody className="divide-y divide-gray-100">
+                                {(sal?.byServiceCategory || []).map((item) => (
+                                    <tr key={item.serviceCategory}>
+                                        <td className="px-5 py-3 font-medium text-gray-800">
+                                            {formatStatus(item.serviceCategory)}
+                                        </td>
+
+                                        <td className="px-5 py-3 text-right text-gray-700">
+                                            {item.totalCases}
+                                        </td>
+
+                                        <td className="px-5 py-3 text-right text-gray-700">
+                                            {item.slaEligibleCases}
+                                        </td>
+
+                                        <td className="px-5 py-3 text-right font-medium text-green-700">
+                                            {item.slaAchieved}
+                                        </td>
+
+                                        <td className="px-5 py-3 text-right font-medium text-red-600">
+                                            {item.slaBreached}
+                                        </td>
+
+                                        <td className="px-5 py-3 text-right text-gray-700">
+                                            {item.pendingNotYetDue + item.pendingOverdue}
+                                        </td>
+
+                                        <td className="px-5 py-3 text-right font-semibold text-[#062F5B]">
+                                            {item.achievementRate != null
+                                                ? `${item.achievementRate}%`
+                                                : "N/A"}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div className="border-t border-gray-200 px-5 py-3 text-xs text-gray-500">
+                        Pending includes cases not yet due and overdue cases.
+                        IOR is not applicable to SLA scoring.
+                    </div>
+                </div>
+            </section>
+        </div>
+    );
+}
+
+
+
+
+
+
+function AccountsReceivableReport() {
+    const getTodayUTC = () => new Date().toISOString().slice(0, 10);
+
+    const [asOfDate, setAsOfDate] = useState(getTodayUTC);
+    const [appliedDate, setAppliedDate] = useState(getTodayUTC);
+    const [report, setReport] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
+    useEffect(() => {
+        const controller = new AbortController();
+
+        async function loadReport() {
+            setLoading(true);
+            setError("");
+
+            try {
+                const params = new URLSearchParams({
+                    asOf: appliedDate,
+                });
+
+                const response = await fetch(
+                    `/api/reports/accounts-receivable?${params.toString()}`,
+                    {
+                        method: "GET",
+                        cache: "no-store",
+                        signal: controller.signal,
+                    }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        data.message ||
+                        "Unable to load the Accounts Receivable report."
+                    );
+                }
+
+                setReport(data);
+            } catch (err) {
+                if (err.name !== "AbortError") {
+                    setError(
+                        err.message ||
+                        "An unexpected error occurred."
+                    );
+                    setReport(null);
+                }
+            } finally {
+                if (!controller.signal.aborted) {
+                    setLoading(false);
+                }
+            }
+        }
+
+        loadReport();
+
+        return () => controller.abort();
+    }, [appliedDate]);
+
+    const formatCurrency = (amount, currency) => {
+        return new Intl.NumberFormat("en-US", {
+            style: "currency",
+            currency,
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+        }).format(Number(amount || 0));
+    };
+
+    const formatBucket = (bucket) => {
+        const labels = {
+            NOT_YET_DUE: "Not Yet Due",
+            DAYS_1_30: "1–30 Days",
+            DAYS_31_60: "31–60 Days",
+            DAYS_61_90: "61–90 Days",
+            OVER_90_DAYS: "Over 90 Days",
+        };
+
+        return labels[bucket] || bucket;
+    };
+
+    const agingFields = [
+        { key: "notYetDue", label: "Not Yet Due" },
+        { key: "days1to30", label: "1–30 Days" },
+        { key: "days31to60", label: "31–60 Days" },
+        { key: "days61to90", label: "61–90 Days" },
+        { key: "over90Days", label: "Over 90 Days" },
+    ];
+
+    const handleApply = () => {
+        if (!asOfDate) {
+            setError("Please select a reporting date.");
+            return;
+        }
+
+        setAppliedDate(asOfDate);
+    };
+
+    const handleReset = () => {
+        const today = getTodayUTC();
+        setAsOfDate(today);
+        setAppliedDate(today);
+    };
+
+    const summary = report?.summary || [];
+    const customers = report?.customers || [];
+    const installments = report?.installments || [];
+    const unallocatedCollections = report?.unallocatedCollections || [];
+
+    return (
+        <div className="space-y-6">
+
+            {/* REPORT HEADER */}
+            <div>
+                <h3 className="text-lg font-semibold text-gray-900">
+                    Accounts Receivable & Outstanding Balances
+                </h3>
+
+                <p className="mt-1 text-sm text-gray-500">
+                    Outstanding customer balances and overdue installment
+                    aging as of the selected reporting date.
+                </p>
+            </div>
+
+            {/* REPORT DATE */}
+            <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
+
+                    <div className="w-full sm:max-w-xs">
+                        <label
+                            htmlFor="ar-as-of-date"
+                            className="mb-1.5 block text-sm font-medium text-gray-700"
+                        >
+                            Reporting Date (As Of)
+                        </label>
+
+                        <input
+                            id="ar-as-of-date"
+                            type="date"
+                            value={asOfDate}
+                            onChange={(e) => setAsOfDate(e.target.value)}
+                            className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-[#062F5B] focus:ring-2 focus:ring-blue-100"
+                        />
+                    </div>
+
+                    <button
+                        type="button"
+                        onClick={handleApply}
+                        disabled={loading}
+                        className="rounded-lg bg-[#062F5B] px-5 py-2.5 text-sm font-medium text-white transition hover:bg-[#084078] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                        Apply
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={handleReset}
+                        disabled={loading}
+                        className="rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                        Today
+                    </button>
+                </div>
+
+                {report?.asOf && (
+                    <p className="mt-3 text-xs text-gray-500">
+                        Showing balances as of {formatDate(report.asOf)} (UTC).
+                    </p>
+                )}
+            </div>
+
+            {/* ERROR */}
+            {error && (
+                <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                    {error}
+                </div>
+            )}
+
+            {/* LOADING */}
+            {loading ? (
+                <div className="flex min-h-[180px] items-center justify-center">
+                    <div className="text-center">
+                        <div className="mx-auto h-8 w-8 animate-spin rounded-full border-4 border-gray-200 border-t-[#062F5B]" />
+
+                        <p className="mt-3 text-sm text-gray-500">
+                            Loading Accounts Receivable report...
+                        </p>
+                    </div>
+                </div>
+            ) : report ? (
+                <>
+
+                    {/* SUMMARY BY CURRENCY */}
+                    <section className="space-y-4">
+                        <div>
+                            <h4 className="font-semibold text-gray-900">
+                                Outstanding Balance Summary
+                            </h4>
+
+                            <p className="mt-1 text-sm text-gray-500">
+                                Each currency is reported independently.
+                                No currency conversion is applied.
+                            </p>
+                        </div>
+
+                        {summary.length === 0 ? (
+                            <EmptyState message="No outstanding receivables were found for this reporting date." />
+                        ) : (
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                                {summary.map((item) => (
+                                    <div
+                                        key={item.currency}
+                                        className="rounded-xl border border-gray-200 bg-white p-5"
+                                    >
+                                        <p className="text-sm font-semibold text-gray-500">
+                                            {item.currency} Receivables
+                                        </p>
+
+                                        <p className="mt-3 text-2xl font-bold text-[#062F5B]">
+                                            {formatCurrency(
+                                                item.totalOutstanding,
+                                                item.currency
+                                            )}
+                                        </p>
+
+                                        <p className="mt-1 text-xs text-gray-500">
+                                            Total Outstanding
+                                        </p>
+
+                                        <div className="mt-4 border-t border-gray-100 pt-4">
+                                            <p className="text-xs font-medium text-gray-500">
+                                                Overdue Balance
+                                            </p>
+
+                                            <p className="mt-1 text-lg font-bold text-red-700">
+                                                {formatCurrency(
+                                                    item.overdue,
+                                                    item.currency
+                                                )}
+                                            </p>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </section>
+
+                    {/* AGING ANALYSIS */}
+                    <section className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+                        <div className="border-b border-gray-200 px-5 py-4">
+                            <h4 className="font-semibold text-gray-900">
+                                Receivables Aging Analysis
+                            </h4>
+
+                            <p className="mt-1 text-sm text-gray-500">
+                                Outstanding installment balances classified
+                                by days overdue.
+                            </p>
+                        </div>
+
+                        {summary.length === 0 ? (
+                            <div className="p-5">
+                                <EmptyState message="No aging data is available." />
+                            </div>
+                        ) : (
+                            <div className="space-y-5 p-5">
+                                {summary.map((item) => (
+                                    <div key={item.currency}>
+                                        <h5 className="mb-3 text-sm font-semibold text-[#062F5B]">
+                                            {item.currency}
+                                        </h5>
+
+                                        <div className="overflow-x-auto">
+                                            <table className="w-full min-w-[600px] text-sm">
+                                                <thead className="bg-gray-50 text-xs text-gray-500">
+                                                    <tr>
+                                                        <th className="px-4 py-3 text-left font-semibold">
+                                                            Aging Category
+                                                        </th>
+
+                                                        <th className="px-4 py-3 text-right font-semibold">
+                                                            Outstanding
+                                                        </th>
+
+                                                        <th className="px-4 py-3 text-right font-semibold">
+                                                            % of Total
+                                                        </th>
+                                                    </tr>
+                                                </thead>
+
+                                                <tbody className="divide-y divide-gray-100">
+                                                    {agingFields.map((field) => {
+                                                        const amount = Number(
+                                                            item.aging?.[field.key] || 0
+                                                        );
+
+                                                        const total = Number(
+                                                            item.totalOutstanding || 0
+                                                        );
+
+                                                        const percentage = total > 0
+                                                            ? (amount / total) * 100
+                                                            : 0;
+
+                                                        return (
+                                                            <tr key={field.key}>
+                                                                <td className="px-4 py-3 font-medium text-gray-700">
+                                                                    {field.label}
+                                                                </td>
+
+                                                                <td className="px-4 py-3 text-right text-gray-700">
+                                                                    {formatCurrency(
+                                                                        amount,
+                                                                        item.currency
+                                                                    )}
+                                                                </td>
+
+                                                                <td className="px-4 py-3 text-right text-gray-600">
+                                                                    {percentage.toFixed(2)}%
+                                                                </td>
+                                                            </tr>
+                                                        );
+                                                    })}
+
+                                                    <tr className="bg-gray-50 font-semibold">
+                                                        <td className="px-4 py-3 text-gray-900">
+                                                            Total
+                                                        </td>
+
+                                                        <td className="px-4 py-3 text-right text-[#062F5B]">
+                                                            {formatCurrency(
+                                                                item.totalOutstanding,
+                                                                item.currency
+                                                            )}
+                                                        </td>
+
+                                                        <td className="px-4 py-3 text-right text-gray-700">
+                                                            100.00%
+                                                        </td>
+                                                    </tr>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </section>
+
+                    {/* CUSTOMER BALANCES */}
+                    <section className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+                        <div className="border-b border-gray-200 px-5 py-4">
+                            <h4 className="font-semibold text-gray-900">
+                                Customer Outstanding Balances
+                            </h4>
+
+                            <p className="mt-1 text-sm text-gray-500">
+                                Customer balances grouped by currency,
+                                including associated operations.
+                            </p>
+                        </div>
+
+                        {customers.length === 0 ? (
+                            <div className="p-5">
+                                <EmptyState message="No customers have outstanding balances." />
+                            </div>
+                        ) : (
+                            <div className="overflow-x-auto">
+                                <table className="w-full min-w-[850px] text-left text-sm">
+                                    <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                                        <tr>
+                                            <th className="px-5 py-3 font-semibold">
+                                                Customer ID
+                                            </th>
+
+                                            <th className="px-5 py-3 font-semibold">
+                                                Customer
+                                            </th>
+
+                                            <th className="px-5 py-3 font-semibold">
+                                                Currency
+                                            </th>
+
+                                            <th className="px-5 py-3 text-right font-semibold">
+                                                Outstanding
+                                            </th>
+
+                                            <th className="px-5 py-3 text-right font-semibold">
+                                                Overdue
+                                            </th>
+
+                                            <th className="px-5 py-3 text-right font-semibold">
+                                                Operations
+                                            </th>
+                                        </tr>
+                                    </thead>
+
+                                    <tbody className="divide-y divide-gray-100">
+                                        {customers.map((customer, index) => (
+                                            <tr
+                                                key={`${customer.companyId}-${customer.currency}-${index}`}
+                                                className="hover:bg-gray-50"
+                                            >
+                                                <td className="px-5 py-3 font-medium text-[#062F5B]">
+                                                    {customer.companyCode || "—"}
+                                                </td>
+
+                                                <td className="px-5 py-3 text-gray-800">
+                                                    {customer.companyName || "—"}
+                                                </td>
+
+                                                <td className="px-5 py-3 text-gray-600">
+                                                    {customer.currency}
+                                                </td>
+
+                                                <td className="px-5 py-3 text-right font-semibold text-[#062F5B]">
+                                                    {formatCurrency(
+                                                        customer.totalOutstanding,
+                                                        customer.currency
+                                                    )}
+                                                </td>
+
+                                                <td className="px-5 py-3 text-right font-semibold text-red-700">
+                                                    {formatCurrency(
+                                                        customer.overdue,
+                                                        customer.currency
+                                                    )}
+                                                </td>
+
+                                                <td className="px-5 py-3 text-right text-gray-700">
+                                                    {customer.operations?.length || 0}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </section>
+
+                    {/* OPERATION DETAILS */}
+                    <section className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+                        <div className="border-b border-gray-200 px-5 py-4">
+                            <h4 className="font-semibold text-gray-900">
+                                Outstanding by Operation
+                            </h4>
+                        </div>
+
+                        {customers.length === 0 ? (
+                            <div className="p-5">
+                                <EmptyState message="No outstanding operations." />
+                            </div>
+                        ) : (
+                            <div className="overflow-x-auto">
+                                <table className="w-full min-w-[750px] text-left text-sm">
+                                    <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                                        <tr>
+                                            <th className="px-5 py-3 font-semibold">
+                                                Operation Reference
+                                            </th>
+
+                                            <th className="px-5 py-3 font-semibold">
+                                                Customer
+                                            </th>
+
+                                            <th className="px-5 py-3 font-semibold">
+                                                Status
+                                            </th>
+
+                                            <th className="px-5 py-3 text-right font-semibold">
+                                                Currency
+                                            </th>
+
+                                            <th className="px-5 py-3 text-right font-semibold">
+                                                Outstanding
+                                            </th>
+
+                                            <th className="px-5 py-3 text-right font-semibold">
+                                                Overdue
+                                            </th>
+                                        </tr>
+                                    </thead>
+
+                                    <tbody className="divide-y divide-gray-100">
+                                        {customers.flatMap((customer) =>
+                                            (customer.operations || []).map((operation) => (
+                                                <tr
+                                                    key={`${operation.id}-${customer.currency}`}
+                                                    className="hover:bg-gray-50"
+                                                >
+                                                    <td className="px-5 py-3 font-semibold text-[#062F5B]">
+                                                        {operation.reference || "—"}
+                                                    </td>
+
+                                                    <td className="px-5 py-3 text-gray-700">
+                                                        {customer.companyName || "—"}
+                                                    </td>
+
+                                                    <td className="px-5 py-3 text-gray-600">
+                                                        {operation.status || "—"}
+                                                    </td>
+
+                                                    <td className="px-5 py-3 text-right text-gray-600">
+                                                        {customer.currency}
+                                                    </td>
+
+                                                    <td className="px-5 py-3 text-right font-medium text-[#062F5B]">
+                                                        {formatCurrency(
+                                                            operation.outstanding,
+                                                            customer.currency
+                                                        )}
+                                                    </td>
+
+                                                    <td className="px-5 py-3 text-right font-medium text-red-700">
+                                                        {formatCurrency(
+                                                            operation.overdue,
+                                                            customer.currency
+                                                        )}
+                                                    </td>
+                                                </tr>
+                                            ))
+                                        )}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </section>
+
+                    {/* INSTALLMENT DETAILS */}
+                    <section className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+                        <div className="border-b border-gray-200 px-5 py-4">
+                            <h4 className="font-semibold text-gray-900">
+                                Outstanding Installment Details
+                            </h4>
+
+                            <p className="mt-1 text-sm text-gray-500">
+                                Installment-level balances and aging classification.
+                            </p>
+                        </div>
+
+                        {installments.length === 0 ? (
+                            <div className="p-5">
+                                <EmptyState message="No outstanding installments were found." />
+                            </div>
+                        ) : (
+                            <div className="overflow-x-auto">
+                                <table className="w-full min-w-[1050px] text-left text-sm">
+                                    <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                                        <tr>
+                                            <th className="px-5 py-3 font-semibold">
+                                                Operation
+                                            </th>
+
+                                            <th className="px-5 py-3 font-semibold">
+                                                Customer
+                                            </th>
+
+                                            <th className="px-5 py-3 font-semibold">
+                                                Installment
+                                            </th>
+
+                                            <th className="px-5 py-3 font-semibold">
+                                                Due Date
+                                            </th>
+
+                                            <th className="px-5 py-3 text-right font-semibold">
+                                                Original Amount
+                                            </th>
+
+                                            <th className="px-5 py-3 text-right font-semibold">
+                                                Allocated
+                                            </th>
+
+                                            <th className="px-5 py-3 text-right font-semibold">
+                                                Outstanding
+                                            </th>
+
+                                            <th className="px-5 py-3 font-semibold">
+                                                Aging
+                                            </th>
+                                        </tr>
+                                    </thead>
+
+                                    <tbody className="divide-y divide-gray-100">
+                                        {installments.map((item) => (
+                                            <tr
+                                                key={item.installmentId}
+                                                className="hover:bg-gray-50"
+                                            >
+                                                <td className="px-5 py-3 font-semibold text-[#062F5B]">
+                                                    {item.operation?.reference || "—"}
+                                                </td>
+
+                                                <td className="px-5 py-3 text-gray-700">
+                                                    {item.customer?.companyName || "—"}
+                                                </td>
+
+                                                <td className="px-5 py-3 text-gray-700">
+                                                    {item.description || "—"}
+                                                </td>
+
+                                                <td className="whitespace-nowrap px-5 py-3 text-gray-600">
+                                                    {formatDate(item.dueDate)}
+                                                </td>
+
+                                                <td className="px-5 py-3 text-right text-gray-700">
+                                                    {formatCurrency(
+                                                        item.installmentAmount,
+                                                        item.currency
+                                                    )}
+                                                </td>
+
+                                                <td className="px-5 py-3 text-right text-gray-700">
+                                                    {formatCurrency(
+                                                        item.allocatedAmount,
+                                                        item.currency
+                                                    )}
+                                                </td>
+
+                                                <td className="px-5 py-3 text-right font-semibold text-[#062F5B]">
+                                                    {formatCurrency(
+                                                        item.outstandingAmount,
+                                                        item.currency
+                                                    )}
+                                                </td>
+
+                                                <td className="px-5 py-3">
+                                                    <div className="flex flex-col gap-1">
+                                                        <span className={`inline-flex w-fit rounded-full px-2.5 py-1 text-xs font-semibold ${item.agingBucket === "NOT_YET_DUE"
+                                                            ? "bg-green-50 text-green-700"
+                                                            : item.agingBucket === "DAYS_1_30"
+                                                                ? "bg-yellow-50 text-yellow-700"
+                                                                : "bg-red-50 text-red-700"
+                                                            }`}>
+                                                            {formatBucket(item.agingBucket)}
+                                                        </span>
+
+                                                        {item.daysOverdue > 0 && (
+                                                            <span className="text-xs text-gray-500">
+                                                                {item.daysOverdue} days overdue
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </section>
+
+                    {/* UNALLOCATED COLLECTIONS */}
+                    <section className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+                        <div className="border-b border-gray-200 px-5 py-4">
+                            <h4 className="font-semibold text-gray-900">
+                                Unallocated Collections
+                            </h4>
+
+                            <p className="mt-1 text-sm text-gray-500">
+                                Posted collections not allocated to installments
+                                as of the reporting date. These are excluded
+                                from installment aging.
+                            </p>
+                        </div>
+
+                        {unallocatedCollections.length === 0 ? (
+                            <div className="p-5">
+                                <EmptyState message="No unallocated collections." />
+                            </div>
+                        ) : (
+                            <div className="overflow-x-auto">
+                                <table className="w-full min-w-[700px] text-left text-sm">
+                                    <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                                        <tr>
+                                            <th className="px-5 py-3 font-semibold">
+                                                Operation
+                                            </th>
+
+                                            <th className="px-5 py-3 font-semibold">
+                                                Customer
+                                            </th>
+
+                                            <th className="px-5 py-3 font-semibold">
+                                                Collection Date
+                                            </th>
+
+                                            <th className="px-5 py-3 text-right font-semibold">
+                                                Unallocated Amount
+                                            </th>
+
+                                            <th className="px-5 py-3 font-semibold">
+                                                Currency
+                                            </th>
+                                        </tr>
+                                    </thead>
+
+                                    <tbody className="divide-y divide-gray-100">
+                                        {unallocatedCollections.map((item, index) => (
+                                            <tr
+                                                key={item.id || index}
+                                                className="hover:bg-gray-50"
+                                            >
+                                                <td className="px-5 py-3 font-semibold text-[#062F5B]">
+                                                    {item.operation?.reference || "—"}
+                                                </td>
+
+                                                <td className="px-5 py-3 text-gray-700">
+                                                    {item.customer?.companyName || "—"}
+                                                </td>
+
+                                                <td className="px-5 py-3 text-gray-600">
+                                                    {formatDate(item.collectedAt)}
+                                                </td>
+
+                                                <td className="px-5 py-3 text-right font-semibold text-[#062F5B]">
+                                                    {formatCurrency(
+                                                        item.unallocatedAmount,
+                                                        item.currency
+                                                    )}
+                                                </td>
+
+                                                <td className="px-5 py-3 text-gray-600">
+                                                    {item.currency || "—"}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </section>
+
+                </>
+            ) : null}
+        </div>
+    );
+}
+
+
+
 export default function ReportsClient({ userRole }) {
     const sections = REPORT_SECTIONS[userRole] || [];
 
@@ -3344,14 +4754,24 @@ export default function ReportsClient({ userRole }) {
 
     return (
         <div className="mx-auto w-full max-w-[1600px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-            <div>
-                <h1 className="text-2xl font-bold text-[#062F5B]">
-                    Reports
-                </h1>
-                <p className="mt-1 text-sm text-gray-500">
-                    Monitor business performance and review key operational and
-                    financial information.
-                </p>
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <h1 className="text-2xl font-bold text-[#062F5B]">
+                        Reports
+                    </h1>
+                    <p className="mt-1 text-sm text-gray-500">
+                        Monitor business performance and review key operational and
+                        financial information.
+                    </p>
+                </div>
+
+                <Link
+                    href="/"
+                    className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-[#062F5B] transition hover:bg-gray-50"
+                >
+                    <Home size={17} />
+                    Home
+                </Link>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -3403,8 +4823,8 @@ export default function ReportsClient({ userRole }) {
 
 
                         {activeSection === "overview" ? (
-    <ManagementOverviewReport />
-) : activeSection === "sales" ? (
+                            <ManagementOverviewReport />
+                        ) : activeSection === "sales" ? (
                             <div className="space-y-8">
                                 <NewActiveCustomersReport userRole={userRole} />
 
@@ -3420,12 +4840,27 @@ export default function ReportsClient({ userRole }) {
                                     <ActualGrossProfitReport userRole={userRole} />
                                 </div>
                                 <div className="border-t border-gray-200 pt-8">
-    <CashCollectionReport userRole={userRole} />
-</div>
+                                    <CashCollectionReport userRole={userRole} />
+                                </div>
                             </div>
-                       ) : activeSection === "financial" ? (
-    <CashCollectionReport userRole={userRole} />
-) : (
+
+
+                        ) : activeSection === "financial" ? (
+                            <div className="space-y-10">
+                                <AccountsReceivableReport />
+
+                                <div className="border-t border-gray-200 pt-8">
+                                    <CashCollectionReport userRole={userRole} />
+                                </div>
+                            </div>
+                        ) : activeSection === "operations" ? (
+                            <OperationsReports />
+                        ) : (
+
+
+
+
+
 
                             <div className="flex min-h-[220px] items-center justify-center px-6 py-12">
                                 <div className="max-w-lg text-center">

@@ -186,6 +186,87 @@ enum CollectionStatus {
   VOIDED
 }
 
+enum KPIPeriodType {
+  MONTHLY
+  QUARTERLY
+}
+
+enum KPIPeriodStatus {
+  DRAFT
+  OPEN
+  CLOSED
+}
+
+enum KPIAssessmentStatus {
+  DRAFT
+  CALCULATED
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+enum IndividualKPIType {
+  RATE_SOURCING_TURNAROUND
+  QUOTATION_ACCURACY
+  ASSIGNED_SHIPMENT_EXECUTION
+  CUSTOMER_SERVICE_EXCEPTION_MANAGEMENT
+  COST_CONTROL_FILE_COMPLETION
+}
+
+enum CompanyKPIType {
+  COMPANY_GROSS_PROFIT
+  COMPANY_CASH_COLLECTION
+  COMPANY_SERVICE_QUALITY
+}
+
+enum SALServiceCategory {
+  AIR_FREIGHT
+  SEA_FREIGHT
+  INLAND_TRANSPORTATION
+  CUSTOMS_CLEARANCE
+  IOR
+}
+
+enum SALClockType {
+  WORKING_HOURS
+  CONTINUOUS_HOURS
+  NOT_APPLICABLE
+}
+
+enum SALCaseStatus {
+  PENDING_INFORMATION
+  READY
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  EXCEPTION_PENDING
+  EXCEPTION_APPROVED
+  EXCEPTION_REJECTED
+}
+
+enum SALEventType {
+  CASE_CREATED
+  INFORMATION_REQUESTED
+  INFORMATION_RECEIVED
+  COMPLETE_REQUEST_RECEIVED
+  ASSIGNMENT_CHANGED
+  QUOTATION_DELIVERED
+  CANCELLATION_REQUESTED
+  EXCEPTION_SUBMITTED
+  EXCEPTION_APPROVED
+  EXCEPTION_REJECTED
+}
+
+enum KPIEvidenceSourceType {
+  SAL_CASE
+  QUOTATION
+  OPERATION_SERVICE
+  CUSTOMER_CASE
+  FINANCIAL_RECORD
+  DOCUMENT
+  OTHER
+}
+
 // ============================================================
 // USER
 // ============================================================
@@ -223,9 +304,27 @@ model User {
   operationFinancialsUpdated    OperationFinancial[]    @relation("OperationFinancialUpdater")
   collectionTransactionsCreated CollectionTransaction[] @relation("CollectionTransactionCreator")
   collectionTransactionsVoided  CollectionTransaction[] @relation("CollectionTransactionVoider")
+  salCalendarSettingsCreated    SALCalendarSettings[]   @relation("SALCalendarSettingsCreator")
+  salCalendarSettingsUpdated    SALCalendarSettings[]   @relation("SALCalendarSettingsUpdater")
+
+  salPublicHolidaysCreated SALPublicHoliday[] @relation("SALPublicHolidayCreator")
+  salPublicHolidaysUpdated SALPublicHoliday[] @relation("SALPublicHolidayUpdater")
 
   monthlyExchangeRatesCreated MonthlyExchangeRate[] @relation("MonthlyExchangeRateCreator")
-monthlyExchangeRatesUpdated MonthlyExchangeRate[] @relation("MonthlyExchangeRateUpdater")
+  monthlyExchangeRatesUpdated MonthlyExchangeRate[] @relation("MonthlyExchangeRateUpdater")
+
+  // KPI assessments
+  kpiAssessments         KPIAssessment[] @relation("KPIEmployee")
+  kpiAssessmentsReviewed KPIAssessment[] @relation("KPIReviewer")
+  kpiAssessmentsApproved KPIAssessment[] @relation("KPIApprover")
+
+  companyKpiAssessmentsReviewed CompanyKPIAssessment[] @relation("CompanyKPIReviewer")
+  companyKpiAssessmentsApproved CompanyKPIAssessment[] @relation("CompanyKPIApprover")
+
+  // SAL
+  assignedSALCases      SALCase[]  @relation("SALCaseAssignee")
+  salEventsCreated      SALEvent[] @relation("SALEventActor")
+  salExceptionsApproved SALCase[]  @relation("SALExceptionApprover")
 
   // RFQ relations
   rfqsCreated                          RFQ[]                   @relation("RFQCreator")
@@ -434,16 +533,16 @@ model OperationService {
   chargeableWeightKg Decimal? @db.Decimal(12, 3)
 
   // Actual revenue recording and USD conversion
-revenueRecordedAt                DateTime?
-revenueExchangeRate              Decimal?  @db.Decimal(18, 8)
-revenueInUSD                     Decimal?  @db.Decimal(18, 2)
-revenueExchangeRateAppliedAt     DateTime?
+  revenueRecordedAt            DateTime?
+  revenueExchangeRate          Decimal?  @db.Decimal(18, 8)
+  revenueInUSD                 Decimal?  @db.Decimal(18, 2)
+  revenueExchangeRateAppliedAt DateTime?
 
-// Actual cost recording and USD conversion
-costRecordedAt                   DateTime?
-costExchangeRate                 Decimal?  @db.Decimal(18, 8)
-costInUSD                        Decimal?  @db.Decimal(18, 2)
-costExchangeRateAppliedAt        DateTime?
+  // Actual cost recording and USD conversion
+  costRecordedAt            DateTime?
+  costExchangeRate          Decimal?  @db.Decimal(18, 8)
+  costInUSD                 Decimal?  @db.Decimal(18, 2)
+  costExchangeRateAppliedAt DateTime?
 
   etd DateTime?
   eta DateTime?
@@ -831,6 +930,7 @@ model RFQShipmentService {
   shipment RFQShipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
 
   quotationItemLinks QuotationItemRFQService[]
+  salCases           SALCase[]
 
   @@unique([shipmentId, serviceType])
   @@index([shipmentId])
@@ -1357,26 +1457,286 @@ model QuotationRejection {
   @@index([recordedById])
 }
 
-
 model MonthlyExchangeRate {
-  id          String   @id @default(cuid())
+  id String @id @default(cuid())
 
-  currency    String
-  year        Int
-  month       Int
-  rateToUSD   Decimal  @db.Decimal(18, 8)
+  currency  String
+  year      Int
+  month     Int
+  rateToUSD Decimal @db.Decimal(18, 8)
 
   createdById String
   updatedById String?
 
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-createdBy User @relation("MonthlyExchangeRateCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  createdBy User @relation("MonthlyExchangeRateCreator", fields: [createdById], references: [id], onDelete: Restrict)
 
-updatedBy User? @relation("MonthlyExchangeRateUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedBy User? @relation("MonthlyExchangeRateUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
 
   @@unique([currency, year, month])
   @@index([createdById])
   @@index([updatedById])
+}
+
+model KPIAssessmentPeriod {
+  id         String          @id @default(cuid())
+  periodType KPIPeriodType
+  startDate  DateTime
+  endDate    DateTime
+  status     KPIPeriodStatus @default(DRAFT)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  employeeAssessments KPIAssessment[]
+  companyAssessment   CompanyKPIAssessment?
+
+  @@unique([periodType, startDate, endDate])
+  @@index([startDate, endDate])
+  @@index([status])
+}
+
+model KPIAssessment {
+  id         String @id @default(cuid())
+  periodId   String
+  employeeId String
+
+  status KPIAssessmentStatus @default(DRAFT)
+
+  totalIndividualScore Decimal? @db.Decimal(8, 4)
+  companyScore         Decimal? @db.Decimal(8, 4)
+  finalScore           Decimal? @db.Decimal(8, 4)
+
+  calculationSnapshot Json?
+
+  reviewedById String?
+  reviewedAt   DateTime?
+  approvedById String?
+  approvedAt   DateTime?
+
+  reviewComments String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  period   KPIAssessmentPeriod @relation(fields: [periodId], references: [id], onDelete: Restrict)
+  employee User                @relation("KPIEmployee", fields: [employeeId], references: [id], onDelete: Restrict)
+
+  reviewedBy User? @relation("KPIReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  approvedBy User? @relation("KPIApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+
+  results KPIResult[]
+
+  @@unique([periodId, employeeId])
+  @@index([employeeId])
+  @@index([status])
+}
+
+model KPIResult {
+  id           String            @id @default(cuid())
+  assessmentId String
+  kpiType      IndividualKPIType
+
+  weight            Decimal  @db.Decimal(6, 3)
+  targetValue       Decimal? @db.Decimal(12, 4)
+  actualValue       Decimal? @db.Decimal(12, 4)
+  achievementRate   Decimal? @db.Decimal(8, 4)
+  cappedAchievement Decimal? @db.Decimal(8, 4)
+  weightedScore     Decimal? @db.Decimal(8, 4)
+
+  calculationSnapshot Json?
+  notes               String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  assessment KPIAssessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  evidence   KPIEvidence[] @relation("IndividualKPIEvidence")
+
+  @@unique([assessmentId, kpiType])
+  @@index([kpiType])
+}
+
+model CompanyKPIAssessment {
+  id       String @id @default(cuid())
+  periodId String @unique
+
+  status KPIAssessmentStatus @default(DRAFT)
+
+  totalCompanyScore Decimal? @db.Decimal(8, 4)
+
+  calculationSnapshot Json?
+
+  reviewedById String?
+  reviewedAt   DateTime?
+  approvedById String?
+  approvedAt   DateTime?
+
+  reviewComments String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  period KPIAssessmentPeriod @relation(fields: [periodId], references: [id], onDelete: Restrict)
+
+  reviewedBy User? @relation("CompanyKPIReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  approvedBy User? @relation("CompanyKPIApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+
+  results CompanyKPIResult[]
+}
+
+model CompanyKPIResult {
+  id                  String         @id @default(cuid())
+  companyAssessmentId String
+  kpiType             CompanyKPIType
+
+  weight            Decimal  @db.Decimal(6, 3)
+  targetValue       Decimal? @db.Decimal(12, 4)
+  actualValue       Decimal? @db.Decimal(12, 4)
+  achievementRate   Decimal? @db.Decimal(8, 4)
+  cappedAchievement Decimal? @db.Decimal(8, 4)
+  weightedScore     Decimal? @db.Decimal(8, 4)
+
+  calculationSnapshot Json?
+  notes               String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  companyAssessment CompanyKPIAssessment @relation(fields: [companyAssessmentId], references: [id], onDelete: Cascade)
+  evidence          KPIEvidence[]        @relation("CompanyKPIEvidence")
+
+  @@unique([companyAssessmentId, kpiType])
+  @@index([kpiType])
+}
+
+model SALCase {
+  id                   String @id @default(cuid())
+  rfqShipmentServiceId String
+
+  assignedToId     String?
+  calendarSnapshot Json?
+
+  serviceCategory SALServiceCategory
+  clockType       SALClockType       @default(NOT_APPLICABLE)
+
+  // Snapshot of the applicable SLA standard
+  slaTargetMinutes   Int?
+  // SAL lifecycle timestamps
+  completeReceivedAt DateTime?
+  deadlineAt         DateTime?
+  deliveredAt        DateTime?
+
+  status SALCaseStatus @default(PENDING_INFORMATION)
+
+  // Approved exclusions
+  exclusionReason       String?
+  exceptionApprovedById String?
+  exceptionApprovedAt   DateTime?
+
+  notes String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  rfqShipmentService RFQShipmentService @relation(fields: [rfqShipmentServiceId], references: [id], onDelete: Restrict)
+
+  assignedTo User? @relation("SALCaseAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+
+  exceptionApprovedBy User? @relation("SALExceptionApprover", fields: [exceptionApprovedById], references: [id], onDelete: SetNull)
+
+  events SALEvent[]
+
+  @@index([rfqShipmentServiceId])
+  @@index([assignedToId])
+  @@index([serviceCategory])
+  @@index([status])
+  @@index([completeReceivedAt])
+  @@index([deadlineAt])
+}
+
+model SALEvent {
+  id        String @id @default(cuid())
+  salCaseId String
+
+  eventType SALEventType
+  eventAt   DateTime     @default(now())
+
+  actorId String?
+
+  notes   String?
+  details Json?
+
+  createdAt DateTime @default(now())
+
+  salCase SALCase @relation(fields: [salCaseId], references: [id], onDelete: Cascade)
+
+  actor User? @relation("SALEventActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([salCaseId, eventAt])
+  @@index([eventType])
+  @@index([actorId])
+}
+
+model SALCalendarSettings {
+  id String @id @default("default")
+
+  timeZone    String @default("Africa/Cairo")
+  workingDays Int[]  @default([0, 1, 2, 3, 4])
+
+  openingTime String @default("09:00")
+  closingTime String @default("17:00")
+
+  createdById String
+  updatedById String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  createdBy User  @relation("SALCalendarSettingsCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy User? @relation("SALCalendarSettingsUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([createdById])
+  @@index([updatedById])
+}
+
+model SALPublicHoliday {
+  id String @id @default(cuid())
+
+  date        DateTime @unique @db.Date
+  name        String
+  description String?
+
+  createdById String
+  updatedById String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  createdBy User  @relation("SALPublicHolidayCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy User? @relation("SALPublicHolidayUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([createdById])
+  @@index([updatedById])
+}
+
+model KPIEvidence {
+  id                 String  @id @default(cuid())
+  individualResultId String?
+  companyResultId    String?
+
+  sourceType  KPIEvidenceSourceType
+  sourceId    String?
+  description String?
+
+  createdAt DateTime @default(now())
+
+  individualResult KPIResult?        @relation("IndividualKPIEvidence", fields: [individualResultId], references: [id], onDelete: Cascade)
+  companyResult    CompanyKPIResult? @relation("CompanyKPIEvidence", fields: [companyResultId], references: [id], onDelete: Cascade)
+
+  @@index([individualResultId])
+  @@index([companyResultId])
+  @@index([sourceType, sourceId])
 }
