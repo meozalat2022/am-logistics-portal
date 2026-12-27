@@ -9,51 +9,65 @@ async function main() {
 
   const buckets = ["rfq-documents", "company-documents"];
 
-  for (const bucketName of buckets) {
-    console.log(`\n================================`);
-    console.log(`BUCKET: ${bucketName}`);
-    console.log("================================");
+  async function inspectFolder(bucket, folder = "") {
+    let offset = 0;
+    const limit = 100;
 
-    const { data: bucket, error: bucketError } =
-      await supabaseAdmin.storage.getBucket(bucketName);
+    while (true) {
+      const { data: entries, error } = await supabaseAdmin.storage
+        .from(bucket)
+        .list(folder, {
+          limit,
+          offset,
+          sortBy: { column: "name", order: "asc" },
+        });
 
-    if (bucketError) {
-      console.error("Bucket inspection failed:", bucketError.message);
-      continue;
+      if (error) {
+        throw new Error(
+          `Unable to list ${bucket}/${folder}: ${error.message}`
+        );
+      }
+
+      if (!entries?.length) break;
+
+      for (const entry of entries) {
+        const path = folder
+          ? `${folder}/${entry.name}`
+          : entry.name;
+
+        const isFolder = entry.id === null;
+
+        if (isFolder) {
+          console.log(`[FOLDER] ${bucket}/${path}`);
+          await inspectFolder(bucket, path);
+        } else {
+          console.log(`[FILE] ${bucket}/${path}`, {
+            size: entry.metadata?.size ?? null,
+            mimetype: entry.metadata?.mimetype ?? null,
+          });
+        }
+      }
+
+      if (entries.length < limit) break;
+      offset += limit;
     }
-
-    console.log("Bucket found:", bucket.name);
-
-    const { data: files, error } = await supabaseAdmin.storage
-      .from(bucketName)
-      .list("", {
-        limit: 1000,
-        offset: 0,
-        sortBy: { column: "name", order: "asc" },
-      });
-
-    if (error) {
-      console.error("File listing failed:", error.message);
-      continue;
-    }
-
-    if (!files?.length) {
-      console.log("No files found at bucket root.");
-      continue;
-    }
-
-    for (const file of files) {
-      console.log({
-        name: file.name,
-        id: file.id,
-        metadata: file.metadata,
-      });
-    }
-
-    console.log(`Root entries: ${files.length}`);
   }
 
-  console.log("\nStorage audit completed. No files were changed.");
+  for (const bucket of buckets) {
+    console.log(`\n========== ${bucket} ==========`);
+
+    const { data, error } = await supabaseAdmin.storage.getBucket(bucket);
+
+    if (error) {
+      throw new Error(`Bucket ${bucket}: ${error.message}`);
+    }
+
+    console.log("Bucket verified:", data.name);
+    await inspectFolder(bucket);
+  }
+
+  console.log("\nRecursive storage audit completed.");
+  console.log("No files were modified.");
 }
 
 main().catch((error) => {

@@ -92,6 +92,54 @@ const prisma = new PrismaClient({ adapter });
     console.log("--------------------------------------");
     console.log(`TOTAL USERS: ${users.length}`);
 
+// 4. Verify database references to uploaded storage files.
+
+console.log("\nRFQ ATTACHMENT STORAGE REFERENCES");
+console.log("--------------------------------------");
+
+const rfqAttachments = await prisma.rFQAttachment.findMany({
+  select: {
+    id: true,
+    rfqId: true,
+    originalFilename: true,
+    storagePath: true,
+  },
+});
+
+for (const file of rfqAttachments) {
+  console.log({
+    id: file.id,
+    rfqId: file.rfqId,
+    filename: file.originalFilename,
+    storagePath: file.storagePath,
+  });
+}
+
+console.log(`Total RFQ attachment records: ${rfqAttachments.length}`);
+
+console.log("\nCENTRAL DOCUMENT STORAGE REFERENCES");
+console.log("--------------------------------------");
+
+const documents = await prisma.document.findMany({
+  select: {
+    id: true,
+    title: true,
+    storagePath: true,
+    category: true,
+  },
+});
+
+for (const file of documents) {
+  console.log({
+    id: file.id,
+    title: file.title,
+    category: file.category,
+    storagePath: file.storagePath,
+  });
+}
+
+console.log(`Total central document records: ${documents.length}`);
+
     console.log("\nAUDIT COMPLETED.");
     console.log("No database records were changed.");
   } finally {
