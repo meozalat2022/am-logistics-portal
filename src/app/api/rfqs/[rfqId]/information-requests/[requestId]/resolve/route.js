@@ -1,9 +1,8 @@
 
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-
-import { authOptions } from "@/lib/auth";
+import { NextResponse, connection } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireApiUser } from "@/lib/apiAuth";
+
 
 const OPERATIONS_ROLES = [
   "SUPER_ADMIN",
@@ -11,27 +10,24 @@ const OPERATIONS_ROLES = [
 ];
 
 export async function POST(request, { params }) {
-  request.headers.get("cookie");
-
+    await connection();
   try {
-    const session = await getServerSession(authOptions);
+    
+const { user, response } = await requireApiUser();
 
-    if (!session?.user?.id) {
-      return NextResponse.json(
-        { error: "Unauthorized." },
-        { status: 401 }
-      );
-    }
+if (response) {
+  return response;
+}
 
-    if (!OPERATIONS_ROLES.includes(session.user.role)) {
-      return NextResponse.json(
-        {
-          error:
-            "Only Operations Specialists and Super Admins can resolve information requests.",
-        },
-        { status: 403 }
-      );
-    }
+if (!OPERATIONS_ROLES.includes(user.role)) {
+  return NextResponse.json(
+    {
+      error:
+        "Only Operations Specialists and Super Admins can resolve information requests.",
+    },
+    { status: 403 }
+  );
+}
 
     const { rfqId, requestId } = await params;
 

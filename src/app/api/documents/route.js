@@ -160,7 +160,8 @@ function buildDocumentIncludes(user) {
 }
 
 export async function GET(request) {
-    await connection();
+  await connection();
+
   try {
     const access = await getDocumentAccessContext();
 
@@ -236,7 +237,7 @@ export async function GET(request) {
       ],
     };
 
-    const [documents, total] = await prisma.$transaction([
+    const [documents, total] = await Promise.all([
       prisma.document.findMany({
         where,
         include: buildDocumentIncludes(user),

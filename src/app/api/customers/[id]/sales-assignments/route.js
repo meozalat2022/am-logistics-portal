@@ -1,25 +1,21 @@
 
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { NextResponse, connection } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireApiUser } from "@/lib/apiAuth";
 
 const managementRoles = ["SUPER_ADMIN", "OPERATIONS_MANAGER"];
 
-async function authorize(request) {
-  const session = await getServerSession(authOptions);
+async function authorize() {
+  const { user, response } = await requireApiUser();
 
-  if (!session?.user) {
+  if (response) {
     return {
       authorized: false,
-      response: NextResponse.json(
-        { message: "Unauthorized" },
-        { status: 401 }
-      ),
+      response,
     };
   }
 
-  if (!managementRoles.includes(session.user.role)) {
+  if (!managementRoles.includes(user.role)) {
     return {
       authorized: false,
       response: NextResponse.json(
@@ -29,7 +25,7 @@ async function authorize(request) {
     };
   }
 
-  return { authorized: true, session };
+  return { authorized: true, user };
 }
 
 async function findCustomer(id) {
@@ -47,8 +43,10 @@ async function findCustomer(id) {
 
 // GET: Retrieve assignment history and eligible Sales Executives.
 export async function GET(request, { params }) {
+  await connection();
+
   try {
-    const auth = await authorize(request);
+    const auth = await authorize();
 
     if (!auth.authorized) {
       return auth.response;
@@ -123,8 +121,10 @@ export async function GET(request, { params }) {
 
 // POST: Assign a Sales Executive to a customer.
 export async function POST(request, { params }) {
+  await connection();
+
   try {
-    const auth = await authorize(request);
+    const auth = await authorize();
 
     if (!auth.authorized) {
       return auth.response;
@@ -169,7 +169,10 @@ export async function POST(request, { params }) {
 
     if (!salesExecutive) {
       return NextResponse.json(
-        { message: "The selected Sales Executive is not active or does not exist" },
+        {
+          message:
+            "The selected Sales Executive is not active or does not exist",
+        },
         { status: 400 }
       );
     }
@@ -186,7 +189,10 @@ export async function POST(request, { params }) {
 
     if (existingAssignment) {
       return NextResponse.json(
-        { message: "This Sales Executive is already assigned to the customer" },
+        {
+          message:
+            "This Sales Executive is already assigned to the customer",
+        },
         { status: 409 }
       );
     }
@@ -195,7 +201,7 @@ export async function POST(request, { params }) {
       data: {
         companyId: id,
         salesExecutiveId,
-        assignedById: auth.session.user.id,
+        assignedById: auth.user.id,
       },
       include: {
         salesExecutive: {
@@ -224,7 +230,10 @@ export async function POST(request, { params }) {
   } catch (error) {
     if (error.code === "P2002") {
       return NextResponse.json(
-        { message: "This Sales Executive is already actively assigned to the customer" },
+        {
+          message:
+            "This Sales Executive is already actively assigned to the customer",
+        },
         { status: 409 }
       );
     }
@@ -240,8 +249,10 @@ export async function POST(request, { params }) {
 
 // DELETE: Unassign a Sales Executive while preserving assignment history.
 export async function DELETE(request, { params }) {
+  await connection();
+
   try {
-    const auth = await authorize(request);
+    const auth = await authorize();
 
     if (!auth.authorized) {
       return auth.response;
@@ -279,13 +290,16 @@ export async function DELETE(request, { params }) {
       },
       data: {
         unassignedAt: new Date(),
-        unassignedById: auth.session.user.id,
+        unassignedById: auth.user.id,
       },
     });
 
     if (result.count === 0) {
       return NextResponse.json(
-        { message: "No active assignment was found for this Sales Executive" },
+        {
+          message:
+            "No active assignment was found for this Sales Executive",
+        },
         { status: 404 }
       );
     }

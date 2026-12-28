@@ -1,8 +1,7 @@
 
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { NextResponse, connection } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireApiUser } from "@/lib/apiAuth";
 
 const APPROVAL_ROLE = "SUPER_ADMIN";
 const MAX_COMMENTS_LENGTH = 2000;
@@ -12,17 +11,14 @@ function clean(value) {
 }
 
 export async function POST(request, { params }) {
+  await connection();
+
   try {
-    const session = await getServerSession(authOptions);
+    const { user, response } = await requireApiUser();
 
-    if (!session?.user) {
-      return NextResponse.json(
-        { message: "Unauthorized" },
-        { status: 401 }
-      );
-    }
+    if (response) return response;
 
-    if (session.user.role !== APPROVAL_ROLE) {
+    if (user.role !== APPROVAL_ROLE) {
       return NextResponse.json(
         { message: "Only Super Admin can decide quotation approvals" },
         { status: 403 }
@@ -119,7 +115,7 @@ export async function POST(request, { params }) {
           data: {
             decision,
             comments: comments || null,
-            decidedById: session.user.id,
+            decidedById: user.id,
             decisionDate: now,
           },
         });

@@ -1,8 +1,7 @@
 
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { NextResponse, connection } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireApiUser } from "@/lib/apiAuth";
 
 const allowedRoles = [
   "SUPER_ADMIN",
@@ -17,29 +16,46 @@ function clean(value) {
 }
 
 async function authorizeCustomerAccess() {
-  const session = await getServerSession(authOptions);
+  const { user, response } = await requireApiUser();
 
-  if (!session?.user) {
+  if (response) {
     return {
       authorized: false,
-      response: NextResponse.json(
-        { message: "Unauthorized" },
-        { status: 401 }
-      ),
+      response,
     };
   }
 
-  if (!allowedRoles.includes(session.user.role)) {
+  if (!allowedRoles.includes(user.role)) {
     return {
       authorized: false,
       response: NextResponse.json(
-        { message: "You do not have permission to access customer records" },
+        {
+          message:
+            "You do not have permission to access customer records",
+        },
         { status: 403 }
       ),
     };
   }
 
-  return { authorized: true, session };
+  return { authorized: true, user };
+}
+
+function customerAccessWhere(id, user) {
+  return {
+    id,
+    companyTypes: { has: "CUSTOMER" },
+    ...(user.role === "SALES_EXECUTIVE"
+      ? {
+          salesExecutiveAssignments: {
+            some: {
+              salesExecutiveId: user.id,
+              unassignedAt: null,
+            },
+          },
+        }
+      : {}),
+  };
 }
 
 const operationHistoryInclude = {
@@ -65,7 +81,7 @@ const operationHistoryInclude = {
 
 // GET: Retrieve customer details
 export async function GET(request, { params }) {
-  request.headers.get("cookie");
+  await connection();
 
   try {
     const auth = await authorizeCustomerAccess();
@@ -77,10 +93,7 @@ export async function GET(request, { params }) {
     const { id } = await params;
 
     const customer = await prisma.company.findFirst({
-      where: {
-        id,
-        companyTypes: { has: "CUSTOMER" },
-      },
+      where: customerAccessWhere(id, auth.user),
       include: {
         contacts: {
           orderBy: [
@@ -115,7 +128,7 @@ export async function GET(request, { params }) {
 
 // PUT: Update customer and contact information
 export async function PUT(request, { params }) {
-  request.headers.get("cookie");
+  await connection();
 
   try {
     const auth = await authorizeCustomerAccess();
@@ -144,7 +157,8 @@ export async function PUT(request, { params }) {
     }
 
     const contacts = body.contacts.map((contact) => {
-      const item = contact && typeof contact === "object" ? contact : {};
+      const item =
+        contact && typeof contact === "object" ? contact : {};
 
       return {
         id: clean(item.id) || null,
@@ -248,10 +262,7 @@ export async function PUT(request, { params }) {
     });
 
     const existingCustomer = await prisma.company.findFirst({
-      where: {
-        id,
-        companyTypes: { has: "CUSTOMER" },
-      },
+      where: customerAccessWhere(id, auth.user),
       include: { contacts: true },
     });
 
@@ -283,7 +294,10 @@ export async function PUT(request, { params }) {
       )
     ) {
       return NextResponse.json(
-        { message: "One or more contacts do not belong to this customer" },
+        {
+          message:
+            "One or more contacts do not belong to this customer",
+        },
         { status: 400 }
       );
     }
@@ -371,7 +385,7 @@ export async function PUT(request, { params }) {
 
 // PATCH: Activate or deactivate a customer
 export async function PATCH(request, { params }) {
-  request.headers.get("cookie");
+  await connection();
 
   try {
     const auth = await authorizeCustomerAccess();
@@ -391,10 +405,7 @@ export async function PATCH(request, { params }) {
     }
 
     const existingCustomer = await prisma.company.findFirst({
-      where: {
-        id,
-        companyTypes: { has: "CUSTOMER" },
-      },
+      where: customerAccessWhere(id, auth.user),
       select: { id: true },
     });
 

@@ -1,8 +1,7 @@
 
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
+import { NextResponse, connection } from "next/server";
 import { Prisma } from "@/generated/prisma/client";
-import { authOptions } from "@/lib/auth";
+import { requireApiUser } from "@/lib/apiAuth";
 import { prisma } from "@/lib/prisma";
 
 const ALLOWED_ROLES = [
@@ -115,28 +114,25 @@ function getMonthEntry(map, month) {
 }
 
 export async function GET(request) {
-    const session = await getServerSession(authOptions);
-
-    if (!session?.user) {
-        return NextResponse.json(
-            { message: "Unauthorized." },
-            { status: 401 }
-        );
-    }
-
-    const userRole = session.user.role;
-
-    if (!ALLOWED_ROLES.includes(userRole)) {
-        return NextResponse.json(
-            {
-                message:
-                    "You do not have permission to access this report.",
-            },
-            { status: 403 }
-        );
-    }
+    await connection();
 
     try {
+        const { user, response } = await requireApiUser();
+
+        if (response) return response;
+
+        const userRole = user.role;
+
+        if (!ALLOWED_ROLES.includes(userRole)) {
+            return NextResponse.json(
+                {
+                    message:
+                        "You do not have permission to access this report.",
+                },
+                { status: 403 }
+            );
+        }
+
         const { searchParams } = new URL(request.url);
 
         const from = parseDate(
@@ -188,8 +184,8 @@ export async function GET(request) {
 
                         ...(userRole === "SALES_EXECUTIVE"
                             ? {
-                                salesExecutiveId: session.user.id,
-                            }
+                                  salesExecutiveId: user.id,
+                              }
                             : {}),
                     },
                 },
@@ -381,8 +377,8 @@ export async function GET(request) {
                     ...(userRole === "SALES_EXECUTIVE"
                         ? {}
                         : {
-                            salesExecutive: salesExecutive,
-                        }),
+                              salesExecutive: salesExecutive,
+                          }),
                     currency,
                     dueDate: installment.dueDate,
                     dueMonth: month,
@@ -509,8 +505,8 @@ export async function GET(request) {
                 ...(userRole === "SALES_EXECUTIVE"
                     ? {}
                     : {
-                        salesExecutive: salesExecutive,
-                    }),
+                          salesExecutive: salesExecutive,
+                      }),
 
                 currency,
                 dueDate: installment.dueDate,
@@ -552,8 +548,8 @@ export async function GET(request) {
                     item.collectionRate === null
                         ? null
                         : Number(
-                            (item.collectionRate - KPI_TARGET).toFixed(2)
-                        ),
+                              (item.collectionRate - KPI_TARGET).toFixed(2)
+                          ),
                 installmentCount: item.installmentCount,
                 collectedInstallmentCount:
                     item.collectedInstallmentCount,
@@ -564,24 +560,24 @@ export async function GET(request) {
         const salesExecutiveSummary =
             userRole === "SUPER_ADMIN"
                 ? [...salesExecutiveMap.values()]
-                    .map((item) => ({
-                        salesExecutiveId: item.salesExecutiveId,
-                        salesExecutiveName: item.salesExecutiveName,
-                        amountDueUSD: serializeAmount(item.amountDueUSD),
-                        amountCollectedUSD: serializeAmount(
-                            item.amountCollectedUSD
-                        ),
-                        installmentCount: item.installmentCount,
-                        collectionRate: calculatePercentage(
-                            item.amountCollectedUSD,
-                            item.amountDueUSD
-                        ),
-                    }))
-                    .sort((a, b) =>
-                        a.salesExecutiveName.localeCompare(
-                            b.salesExecutiveName
-                        )
-                    )
+                      .map((item) => ({
+                          salesExecutiveId: item.salesExecutiveId,
+                          salesExecutiveName: item.salesExecutiveName,
+                          amountDueUSD: serializeAmount(item.amountDueUSD),
+                          amountCollectedUSD: serializeAmount(
+                              item.amountCollectedUSD
+                          ),
+                          installmentCount: item.installmentCount,
+                          collectionRate: calculatePercentage(
+                              item.amountCollectedUSD,
+                              item.amountDueUSD
+                          ),
+                      }))
+                      .sort((a, b) =>
+                          a.salesExecutiveName.localeCompare(
+                              b.salesExecutiveName
+                          )
+                      )
                 : undefined;
 
         const overallCollectionRate = calculatePercentage(
@@ -615,7 +611,7 @@ export async function GET(request) {
                 to: toInput?.toISOString().slice(0, 10) || null,
                 salesExecutiveId:
                     userRole === "SALES_EXECUTIVE"
-                        ? session.user.id
+                        ? user.id
                         : null,
             },
 
@@ -636,10 +632,10 @@ export async function GET(request) {
                     overallCollectionRate === null
                         ? null
                         : Number(
-                            (
-                                overallCollectionRate - KPI_TARGET
-                            ).toFixed(2)
-                        ),
+                              (
+                                  overallCollectionRate - KPI_TARGET
+                              ).toFixed(2)
+                          ),
 
                 eligibleInstallmentCount,
                 collectedInstallmentCount,

@@ -1,8 +1,7 @@
 
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { NextResponse, connection } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireApiUser } from "@/lib/apiAuth";
 
 const SUBMIT_ROLES = ["SUPER_ADMIN", "OPERATIONS_SPECIALIST"];
 
@@ -30,19 +29,16 @@ function parseMargin(value) {
 }
 
 export async function POST(request, { params }) {
-  request.headers.get("cookie");
+  await connection();
 
   try {
-    const session = await getServerSession(authOptions);
+    const { user, response } = await requireApiUser();
 
-    if (!session?.user) {
-      return NextResponse.json(
-        { message: "Unauthorized" },
-        { status: 401 }
-      );
+    if (response) {
+      return response;
     }
 
-    if (!SUBMIT_ROLES.includes(session.user.role)) {
+    if (!SUBMIT_ROLES.includes(user.role)) {
       return NextResponse.json(
         { message: "You do not have permission to submit quotations" },
         { status: 403 }

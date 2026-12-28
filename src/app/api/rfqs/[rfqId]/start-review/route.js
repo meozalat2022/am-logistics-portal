@@ -1,23 +1,18 @@
 
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { NextResponse, connection } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireApiUser } from "@/lib/apiAuth";
 
 export async function POST(request, { params }) {
-    try {
-        const session = await getServerSession(authOptions);
+    await connection();
 
-        if (!session?.user) {
-            return NextResponse.json(
-                { message: "Unauthorized." },
-                { status: 401 }
-            );
-        }
+    try {
+        const { user, response } = await requireApiUser();
+        if (response) return response;
 
         if (
             !["SUPER_ADMIN", "OPERATIONS_SPECIALIST"].includes(
-                session.user.role
+                user.role
             )
         ) {
             return NextResponse.json(
@@ -92,7 +87,7 @@ export async function POST(request, { params }) {
                         comments:
                             comments ||
                             "RFQ accepted for Operations review.",
-                        changedById: session.user.id,
+                        changedById: user.id,
                     },
                 });
 

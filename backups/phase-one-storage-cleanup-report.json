@@ -1,0 +1,176 @@
+{
+  "generatedAt": "2026-12-27T09:38:46.152Z",
+  "mode": "EXECUTED",
+  "deletedObjectCount": 5,
+  "deletedBytes": 402157,
+  "deletionResults": [
+    {
+      "bucket": "rfq-documents",
+      "requestedPaths": [
+        "cmxuxq4de0000iwttg3q8smeh/a1a56f10-0f7e-448d-bea4-88c04fa584bd-AM Logistics Portal.pdf",
+        "cmxvvcvty0000kgttbzk2pqzr/55d6db4a-62b7-40a6-8902-ddc44d39e1dd-AM Logistics Portal.pdf",
+        "cmxwdp0su000a7wtt41zdrif3/2ae3466f-35fe-47f7-bedc-afe561f6d3e1-AM Logistics Portal.pdf",
+        "cmy4mz6tx00028stt3v9anhd2/c93e3769-46bc-4257-bcda-f45bcfabe596-SAL-Test-Customer-Request.pdf"
+      ],
+      "returnedObjects": [
+        {
+          "name": "cmxuxq4de0000iwttg3q8smeh/a1a56f10-0f7e-448d-bea4-88c04fa584bd-AM Logistics Portal.pdf",
+          "bucket_id": "rfq-documents",
+          "owner": "",
+          "owner_id": "",
+          "version": "0d04f746-cc7c-4104-ace0-1313533768f1",
+          "id": "06cb659c-2667-4b0b-b1be-92ad02af2bba",
+          "updated_at": "2026-12-20T21:36:00.462Z",
+          "created_at": "2026-12-20T21:36:00.462Z",
+          "last_accessed_at": "2026-12-20T21:36:00.462Z",
+          "metadata": {
+            "eTag": "\"bfeb695189094828e5dead5b30548044\"",
+            "size": 102187,
+            "mimetype": "application/pdf",
+            "cacheControl": "max-age=3600",
+            "lastModified": "2026-12-20T21:36:01.000Z",
+            "contentLength": 102187,
+            "httpStatusCode": 200
+          },
+          "user_metadata": {},
+          "archived_at": null,
+          "is_delete_marker": false,
+          "is_versioned": false
+        },
+        {
+          "name": "cmxvvcvty0000kgttbzk2pqzr/55d6db4a-62b7-40a6-8902-ddc44d39e1dd-AM Logistics Portal.pdf",
+          "bucket_id": "rfq-documents",
+          "owner": "",
+          "owner_id": "",
+          "version": "64458310-110c-4081-bba6-06cf9e87778a",
+          "id": "ec952183-a0ed-4e2c-b447-4aa66a90d3bf",
+          "updated_at": "2026-12-20T13:41:49.755Z",
+          "created_at": "2026-12-20T13:41:49.755Z",
+          "last_accessed_at": "2026-12-20T13:41:49.755Z",
+          "metadata": {
+            "eTag": "\"bfeb695189094828e5dead5b30548044\"",
+            "size": 102187,
+            "mimetype": "application/pdf",
+            "cacheControl": "max-age=3600",
+            "lastModified": "2026-12-20T13:41:50.000Z",
+            "contentLength": 102187,
+            "httpStatusCode": 200
+          },
+          "user_metadata": {},
+          "archived_at": null,
+          "is_delete_marker": false,
+          "is_versioned": false
+        },
+        {
+          "name": "cmxwdp0su000a7wtt41zdrif3/2ae3466f-35fe-47f7-bedc-afe561f6d3e1-AM Logistics Portal.pdf",
+          "bucket_id": "rfq-documents",
+          "owner": "",
+          "owner_id": "",
+          "version": "d7d6e6aa-8bd0-415f-8d46-65c326fa8970",
+          "id": "55c6065f-35d6-42cf-87d1-0f27715c7d2b",
+          "updated_at": "2026-12-20T21:49:44.106Z",
+          "created_at": "2026-12-20T21:49:44.106Z",
+          "last_accessed_at": "2026-12-20T21:49:44.106Z",
+          "metadata": {
+            "eTag": "\"bfeb695189094828e5dead5b30548044\"",
+            "size": 102187,
+            "mimetype": "application/pdf",
+            "cacheControl": "max-age=3600",
+            "lastModified": "2026-12-20T21:49:45.000Z",
+            "contentLength": 102187,
+            "httpStatusCode": 200
+          },
+          "user_metadata": {},
+          "archived_at": null,
+          "is_delete_marker": false,
+          "is_versioned": false
+        },
+        {
+          "name": "cmy4mz6tx00028stt3v9anhd2/c93e3769-46bc-4257-bcda-f45bcfabe596-SAL-Test-Customer-Request.pdf",
+          "bucket_id": "rfq-documents",
+          "owner": "",
+          "owner_id": "",
+          "version": "1da91806-408f-47ed-9e59-c605cf2d4f16",
+          "id": "3f198498-17d3-4221-bab2-39da0eb021f4",
+          "updated_at": "2026-12-26T16:46:47.886Z",
+          "created_at": "2026-12-26T16:46:47.886Z",
+          "last_accessed_at": "2026-12-26T16:46:47.886Z",
+          "metadata": {
+            "eTag": "\"7d3a18e3702a342afe0922cbb4614060\"",
+            "size": 54899,
+            "mimetype": "application/pdf",
+            "cacheControl": "max-age=3600",
+            "lastModified": "2026-12-26T16:46:48.000Z",
+            "contentLength": 54899,
+            "httpStatusCode": 200
+          },
+          "user_metadata": {},
+          "archived_at": null,
+          "is_delete_marker": false,
+          "is_versioned": false
+        }
+      ]
+    },
+    {
+      "bucket": "company-documents",
+      "requestedPaths": [
+        "documents/e45207fb-c7c7-45cc-a364-43b544a47f5b-________ ___ ______.pdf"
+      ],
+      "returnedObjects": [
+        {
+          "name": "documents/e45207fb-c7c7-45cc-a364-43b544a47f5b-________ ___ ______.pdf",
+          "bucket_id": "company-documents",
+          "owner": "",
+          "owner_id": "",
+          "version": "bd9fa872-8075-44ca-a6ae-eabc2f310f8f",
+          "id": "389a68ec-a9fb-400b-9fa9-1ec94c400a48",
+          "updated_at": "2026-12-21T19:18:06.360Z",
+          "created_at": "2026-12-21T19:18:06.360Z",
+          "last_accessed_at": "2026-12-21T19:18:06.360Z",
+          "metadata": {
+            "eTag": "\"7eb5d8e6445f72d3925d23c471697cf3\"",
+            "size": 40697,
+            "mimetype": "application/pdf",
+            "cacheControl": "max-age=3600",
+            "lastModified": "2026-12-21T19:18:07.000Z",
+            "contentLength": 40697,
+            "httpStatusCode": 200
+          },
+          "user_metadata": {},
+          "archived_at": null,
+          "is_delete_marker": false,
+          "is_versioned": false
+        }
+      ]
+    }
+  ],
+  "finalVerification": [
+    {
+      "bucket": "rfq-documents",
+      "path": "cmxuxq4de0000iwttg3q8smeh/a1a56f10-0f7e-448d-bea4-88c04fa584bd-AM Logistics Portal.pdf",
+      "exists": false
+    },
+    {
+      "bucket": "rfq-documents",
+      "path": "cmxvvcvty0000kgttbzk2pqzr/55d6db4a-62b7-40a6-8902-ddc44d39e1dd-AM Logistics Portal.pdf",
+      "exists": false
+    },
+    {
+      "bucket": "rfq-documents",
+      "path": "cmxwdp0su000a7wtt41zdrif3/2ae3466f-35fe-47f7-bedc-afe561f6d3e1-AM Logistics Portal.pdf",
+      "exists": false
+    },
+    {
+      "bucket": "rfq-documents",
+      "path": "cmy4mz6tx00028stt3v9anhd2/c93e3769-46bc-4257-bcda-f45bcfabe596-SAL-Test-Customer-Request.pdf",
+      "exists": false
+    },
+    {
+      "bucket": "company-documents",
+      "path": "documents/e45207fb-c7c7-45cc-a364-43b544a47f5b-________ ___ ______.pdf",
+      "exists": false
+    }
+  ],
+  "bucketsDeleted": false,
+  "foldersDeleted": false
+}

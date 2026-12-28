@@ -1,23 +1,19 @@
 
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { NextResponse, connection } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireApiUser } from "@/lib/apiAuth";
 
 const REJECT_ROLES = ["SUPER_ADMIN", "OPERATIONS_SPECIALIST"];
 
 export async function POST(request, { params }) {
+    await connection();
+
     try {
-        const session = await getServerSession(authOptions);
+        const { user, response } = await requireApiUser();
 
-        if (!session?.user) {
-            return NextResponse.json(
-                { message: "Unauthorized." },
-                { status: 401 }
-            );
-        }
+        if (response) return response;
 
-        if (!REJECT_ROLES.includes(session.user.role)) {
+        if (!REJECT_ROLES.includes(user.role)) {
             return NextResponse.json(
                 {
                     message:
@@ -152,7 +148,7 @@ export async function POST(request, { params }) {
                             rejectedByEmail: rejectedByEmail || null,
                             rejectionReason,
                             rejectionDate,
-                            recordedById: session.user.id,
+                            recordedById: user.id,
                         },
                     });
 
@@ -224,6 +220,13 @@ export async function POST(request, { params }) {
                         "Quotation status changed. Refresh and try again.",
                 },
                 { status: 409 }
+            );
+        }
+
+        if (error instanceof SyntaxError) {
+            return NextResponse.json(
+                { message: "Invalid request body." },
+                { status: 400 }
             );
         }
 

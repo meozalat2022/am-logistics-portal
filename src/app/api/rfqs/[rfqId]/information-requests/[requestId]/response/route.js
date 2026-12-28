@@ -1,22 +1,20 @@
 
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
 
-import { authOptions } from "@/lib/auth";
+import { NextResponse, connection } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireApiUser } from "@/lib/apiAuth";
+
+
 
 export async function POST(request, { params }) {
+    await connection();
+
     try {
-        const session = await getServerSession(authOptions);
+        const { user, response } = await requireApiUser();
+        if (response) return response;
 
-        if (!session?.user?.id) {
-            return NextResponse.json(
-                { error: "Unauthorized." },
-                { status: 401 }
-            );
-        }
+        if (user.role !== "SALES_EXECUTIVE") {
 
-        if (session.user.role !== "SALES_EXECUTIVE") {
             return NextResponse.json(
                 {
                     error:
@@ -65,7 +63,7 @@ export async function POST(request, { params }) {
                 const rfq = await tx.rFQ.findFirst({
                     where: {
                         id: rfqId,
-                        createdById: session.user.id,
+                        createdById: user.id,
                     },
                     select: {
                         id: true,
@@ -108,7 +106,7 @@ export async function POST(request, { params }) {
                         where: {
                             rfqId: rfq.id,
                             informationRequestId: informationRequest.id,
-                            uploadedById: session.user.id,
+                            uploadedById: user.id,
                         },
                     });
 
@@ -126,7 +124,7 @@ export async function POST(request, { params }) {
                         },
                         data: {
                             responseText: responseText || null,
-                            respondedById: session.user.id,
+                            respondedById: user.id,
                             respondedAt: new Date(),
                             status: "RESPONDED",
                         },
@@ -213,7 +211,7 @@ export async function POST(request, { params }) {
                             newStatus: newRFQStatus,
                             comments:
                                 "Customer information response received. All open information requests have been answered.",
-                            changedById: session.user.id,
+                            changedById: user.id,
                         },
                     });
                 } else {

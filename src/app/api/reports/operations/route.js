@@ -1,6 +1,6 @@
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+
+import { NextResponse, connection } from "next/server";
+import { requireApiUser } from "@/lib/apiAuth";
 import { prisma } from "@/lib/prisma";
 
 const ALLOWED_ROLES = [
@@ -84,8 +84,6 @@ function countBy(items, field) {
         }))
         .sort((a, b) => a[field].localeCompare(b[field]));
 }
-
-
 
 function buildSALCategorySummary(cases, now) {
     const categories = [
@@ -171,8 +169,8 @@ function buildSALCategorySummary(cases, now) {
             achievementRate:
                 denominator > 0
                     ? Number(
-                          ((achieved / denominator) * 100).toFixed(2)
-                      )
+                        ((achieved / denominator) * 100).toFixed(2)
+                    )
                     : null,
         };
     });
@@ -216,40 +214,36 @@ function buildSALCategorySummary(cases, now) {
             achievementRate:
                 totals.slaEligibleCases > 0
                     ? Number(
-                          (
-                              (totals.slaAchieved /
-                                  totals.slaEligibleCases) *
-                              100
-                          ).toFixed(2)
-                      )
+                        (
+                            (totals.slaAchieved /
+                                totals.slaEligibleCases) *
+                            100
+                        ).toFixed(2)
+                    )
                     : null,
         },
         byServiceCategory: summaries,
     };
 }
 
-
 export async function GET(request) {
-    const session = await getServerSession(authOptions);
-
-    if (!session?.user) {
-        return NextResponse.json(
-            { message: "Unauthorized." },
-            { status: 401 }
-        );
-    }
-
-    if (!ALLOWED_ROLES.includes(session.user.role)) {
-        return NextResponse.json(
-            {
-                message:
-                    "You do not have permission to access this report.",
-            },
-            { status: 403 }
-        );
-    }
+    await connection();
 
     try {
+        const { user, response } = await requireApiUser();
+
+        if (response) return response;
+
+        if (!ALLOWED_ROLES.includes(user.role)) {
+            return NextResponse.json(
+                {
+                    message:
+                        "You do not have permission to access this report.",
+                },
+                { status: 403 }
+            );
+        }
+
         const { searchParams } = new URL(request.url);
 
         const today = new Date();
@@ -521,36 +515,33 @@ export async function GET(request) {
                 },
             });
 
-
-            
-
         const workloadMap = new Map();
 
         for (const service of assignedServices) {
-            const user = service.assignedTo;
+            const assignedUser = service.assignedTo;
 
-            if (!user || !user.isActive) continue;
+            if (!assignedUser || !assignedUser.isActive) continue;
 
             if (
                 ![
                     "OPERATIONS_MANAGER",
                     "OPERATIONS_SPECIALIST",
-                ].includes(user.role)
+                ].includes(assignedUser.role)
             ) {
                 continue;
             }
 
-            if (!workloadMap.has(user.id)) {
-                workloadMap.set(user.id, {
-                    userId: user.id,
-                    name: user.name,
-                    role: user.role,
+            if (!workloadMap.has(assignedUser.id)) {
+                workloadMap.set(assignedUser.id, {
+                    userId: assignedUser.id,
+                    name: assignedUser.name,
+                    role: assignedUser.role,
                     assignedServices: 0,
                     operationIds: new Set(),
                 });
             }
 
-            const entry = workloadMap.get(user.id);
+            const entry = workloadMap.get(assignedUser.id);
 
             entry.assignedServices++;
             entry.operationIds.add(service.operationId);
@@ -572,21 +563,21 @@ export async function GET(request) {
             );
 
         const unassignedServices = await prisma.operationService.count({
-    where: {
-        ...activeServiceWhere,
-        assignedToId: null,
-    },
-});
+            where: {
+                ...activeServiceWhere,
+                assignedToId: null,
+            },
+        });
 
-const assignedToOtherRoles = assignedServices.filter(
-    (service) =>
-        service.assignedTo &&
-        service.assignedTo.isActive &&
-        ![
-            "OPERATIONS_MANAGER",
-            "OPERATIONS_SPECIALIST",
-        ].includes(service.assignedTo.role)
-).length;
+        const assignedToOtherRoles = assignedServices.filter(
+            (service) =>
+                service.assignedTo &&
+                service.assignedTo.isActive &&
+                ![
+                    "OPERATIONS_MANAGER",
+                    "OPERATIONS_SPECIALIST",
+                ].includes(service.assignedTo.role)
+        ).length;
 
         // --------------------------------------------------
         // 6. SAL / SERVICE LEVEL AGREEMENT REPORT
@@ -614,7 +605,7 @@ const assignedToOtherRoles = assignedServices.filter(
         );
 
         // --------------------------------------------------
-        // 6. RESPONSE
+        // 7. RESPONSE
         // --------------------------------------------------
 
         return NextResponse.json({
@@ -676,7 +667,7 @@ const assignedToOtherRoles = assignedServices.filter(
                         overdueArrivals,
                 },
 
-                                sal: salSummary,
+                sal: salSummary,
             },
 
             period: {

@@ -1,9 +1,7 @@
 
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-
-import { authOptions } from "@/lib/auth";
+import { NextResponse, connection } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireApiUser } from "@/lib/apiAuth";
 import {
   SAL_SERVICE_RULES,
   getDefaultSALCalendar,
@@ -11,23 +9,22 @@ import {
   calculateSALDeadline,
 } from "@/lib/sal-calendar";
 
+
 const OPERATIONS_ROLES = [
   "SUPER_ADMIN",
   "OPERATIONS_SPECIALIST",
 ];
 
+
 export async function POST(request, { params }) {
+  await connection();
+
   try {
-    const session = await getServerSession(authOptions);
+    const { user, response } = await requireApiUser();
+    if (response) return response;
 
-    if (!session?.user?.id) {
-      return NextResponse.json(
-        { error: "Unauthorized." },
-        { status: 401 }
-      );
-    }
+    if (!OPERATIONS_ROLES.includes(user.role)) {
 
-    if (!OPERATIONS_ROLES.includes(session.user.role)) {
       return NextResponse.json(
         {
           error:
@@ -216,7 +213,7 @@ export async function POST(request, { params }) {
                 {
                   eventType: "CASE_CREATED",
                   eventAt: receivedAt,
-                  actorId: session.user.id,
+                  actorId: user.id,
                   notes:
                     "SAL case created when the RFQ was confirmed ready for quotation.",
                   details: {
@@ -229,7 +226,7 @@ export async function POST(request, { params }) {
                 {
                   eventType: "COMPLETE_REQUEST_RECEIVED",
                   eventAt: receivedAt,
-                  actorId: session.user.id,
+                  actorId: user.id,
                   notes:
                     "Operations confirmed receipt of a complete and actionable service request.",
                   details: {
@@ -282,7 +279,7 @@ export async function POST(request, { params }) {
           newStatus: "READY_FOR_QUOTATION",
           comments:
             "Operations confirmed that shipment requirements and supporting documents have been reviewed and the RFQ is ready for quotation.",
-          changedById: session.user.id,
+          changedById: user.id,
         },
       });
 

@@ -1,8 +1,6 @@
-
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { NextResponse, connection } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireApiUser } from "@/lib/apiAuth";
 
 const allowedRoles = ["SUPER_ADMIN", "OPERATIONS_SPECIALIST"];
 
@@ -164,43 +162,23 @@ function validateVolumetricFactor(value) {
   return factor;
 }
 
-async function authorize() {
-  const session = await getServerSession(authOptions);
-
-  if (!session?.user) {
-    return {
-      error: NextResponse.json(
-        { error: "Authentication required." },
-        { status: 401 }
-      ),
-    };
-  }
-
-  if (!allowedRoles.includes(session.user.role)) {
-    return {
-      error: NextResponse.json(
-        {
-          error:
-            "You are not authorized to manage cargo packages.",
-        },
-        { status: 403 }
-      ),
-    };
-  }
-
-  return { session };
-}
 
 export async function GET(request, { params }) {
   request.headers.get("cookie");
-
+await connection();
   try {
-    const authorization = await authorize();
+   const { user, response } = await requireApiUser();
 
-    if (authorization.error) {
-      return authorization.error;
-    }
+if (response) return response;
 
+if (!allowedRoles.includes(user.role)) {
+  return NextResponse.json(
+    {
+      error: "You are not authorized to manage cargo packages.",
+    },
+    { status: 403 }
+  );
+}
     const { id, serviceId } = await params;
 
     const service = await prisma.operationService.findFirst({
@@ -264,13 +242,20 @@ export async function GET(request, { params }) {
 
 export async function PUT(request, { params }) {
   request.headers.get("cookie");
-
+await connection();
   try {
-    const authorization = await authorize();
+  const { user, response } = await requireApiUser();
 
-    if (authorization.error) {
-      return authorization.error;
-    }
+if (response) return response;
+
+if (!allowedRoles.includes(user.role)) {
+  return NextResponse.json(
+    {
+      error: "You are not authorized to manage cargo packages.",
+    },
+    { status: 403 }
+  );
+}
 
     const { id, serviceId } = await params;
 

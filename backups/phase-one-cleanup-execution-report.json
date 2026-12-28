@@ -1,0 +1,353 @@
+{
+  "generatedAt": "2026-12-27T09:35:02.170Z",
+  "mode": "EXECUTED",
+  "initial": {
+    "users": [
+      {
+        "id": "cmwxy5jkb00002cttj0485z3p",
+        "email": "info@amlogistics-eg.com",
+        "role": "SUPER_ADMIN",
+        "isActive": true
+      },
+      {
+        "id": "cmxa9gw8f0000wkttlnn5a1px",
+        "email": "sales.test@amlogistics-eg.com",
+        "role": "SALES_EXECUTIVE",
+        "isActive": true
+      }
+    ],
+    "liveCounts": {
+      "AgentEvaluation": 2,
+      "AgentInteraction": 2,
+      "CRMActivity": 4,
+      "CargoPackage": 12,
+      "CollectionAllocation": 4,
+      "CollectionTransaction": 5,
+      "CompanyKPIAssessment": 0,
+      "CompanyKPIResult": 0,
+      "Customer": 17,
+      "CustomerContact": 14,
+      "CustomerSalesAssignment": 2,
+      "Document": 1,
+      "DocumentCompanyLink": 1,
+      "DocumentOperationLink": 0,
+      "DocumentQuotationLink": 0,
+      "DocumentRFQLink": 1,
+      "KPIAssessment": 0,
+      "KPIAssessmentPeriod": 0,
+      "KPIEvidence": 0,
+      "KPIResult": 0,
+      "MonthlyExchangeRate": 1,
+      "Operation": 19,
+      "OperationFinancial": 2,
+      "OperationService": 23,
+      "OperationStatusHistory": 2,
+      "PaymentInstallment": 4,
+      "Quotation": 18,
+      "QuotationAcceptance": 5,
+      "QuotationApproval": 2,
+      "QuotationItem": 20,
+      "QuotationItemRFQService": 8,
+      "QuotationRejection": 1,
+      "QuotationSnapshot": 6,
+      "RFQ": 9,
+      "RFQAttachment": 4,
+      "RFQChangeLog": 0,
+      "RFQInformationRequest": 1,
+      "RFQReadReceipt": 0,
+      "RFQRevision": 4,
+      "RFQShipment": 10,
+      "RFQShipmentService": 10,
+      "RFQStatusHistory": 18,
+      "SALCase": 6,
+      "SALEvent": 18,
+      "ServiceStatusHistory": 26
+    },
+    "preservedCounts": {
+      "SALCalendarSettings": 1,
+      "SALPublicHoliday": 0,
+      "_prisma_migrations": 30
+    },
+    "foreignKeyCount": 108
+  },
+  "deletionResults": [
+    {
+      "table": "AgentEvaluation",
+      "deleted": 2
+    },
+    {
+      "table": "CRMActivity",
+      "deleted": 4
+    },
+    {
+      "table": "CargoPackage",
+      "deleted": 12
+    },
+    {
+      "table": "CollectionAllocation",
+      "deleted": 4
+    },
+    {
+      "table": "CustomerSalesAssignment",
+      "deleted": 2
+    },
+    {
+      "table": "DocumentCompanyLink",
+      "deleted": 1
+    },
+    {
+      "table": "DocumentOperationLink",
+      "deleted": 0
+    },
+    {
+      "table": "DocumentQuotationLink",
+      "deleted": 0
+    },
+    {
+      "table": "DocumentRFQLink",
+      "deleted": 1
+    },
+    {
+      "table": "KPIEvidence",
+      "deleted": 0
+    },
+    {
+      "table": "MonthlyExchangeRate",
+      "deleted": 1
+    },
+    {
+      "table": "QuotationAcceptance",
+      "deleted": 5
+    },
+    {
+      "table": "QuotationApproval",
+      "deleted": 2
+    },
+    {
+      "table": "QuotationItemRFQService",
+      "deleted": 8
+    },
+    {
+      "table": "QuotationRejection",
+      "deleted": 1
+    },
+    {
+      "table": "QuotationSnapshot",
+      "deleted": 6
+    },
+    {
+      "table": "RFQAttachment",
+      "deleted": 4
+    },
+    {
+      "table": "RFQChangeLog",
+      "deleted": 0
+    },
+    {
+      "table": "RFQReadReceipt",
+      "deleted": 0
+    },
+    {
+      "table": "RFQRevision",
+      "deleted": 4
+    },
+    {
+      "table": "RFQStatusHistory",
+      "deleted": 18
+    },
+    {
+      "table": "SALEvent",
+      "deleted": 18
+    },
+    {
+      "table": "ServiceStatusHistory",
+      "deleted": 26
+    },
+    {
+      "table": "AgentInteraction",
+      "deleted": 2
+    },
+    {
+      "table": "CollectionTransaction",
+      "deleted": 5
+    },
+    {
+      "table": "PaymentInstallment",
+      "deleted": 4
+    },
+    {
+      "table": "Document",
+      "deleted": 1
+    },
+    {
+      "table": "CompanyKPIResult",
+      "deleted": 0
+    },
+    {
+      "table": "KPIResult",
+      "deleted": 0
+    },
+    {
+      "table": "QuotationItem",
+      "deleted": 20
+    },
+    {
+      "table": "RFQInformationRequest",
+      "deleted": 1
+    },
+    {
+      "table": "SALCase",
+      "deleted": 6
+    },
+    {
+      "table": "OperationService",
+      "deleted": 23
+    },
+    {
+      "table": "OperationFinancial",
+      "deleted": 2
+    },
+    {
+      "table": "CompanyKPIAssessment",
+      "deleted": 0
+    },
+    {
+      "table": "KPIAssessment",
+      "deleted": 0
+    },
+    {
+      "table": "RFQShipmentService",
+      "deleted": 10
+    },
+    {
+      "table": "OperationStatusHistory",
+      "deleted": 2
+    },
+    {
+      "table": "Operation",
+      "deleted": 19
+    },
+    {
+      "table": "KPIAssessmentPeriod",
+      "deleted": 0
+    },
+    {
+      "table": "RFQShipment",
+      "deleted": 10
+    },
+    {
+      "table": "Quotation",
+      "revisedQuotationDeleted": 1,
+      "remainingQuotationsDeleted": 17,
+      "totalDeleted": 18
+    },
+    {
+      "table": "RFQ",
+      "deleted": 9
+    },
+    {
+      "table": "CustomerContact",
+      "deleted": 14
+    },
+    {
+      "table": "Customer",
+      "deleted": 17
+    },
+    {
+      "table": "User",
+      "deleted": 1
+    }
+  ],
+  "finalState": {
+    "remainingBusinessRecords": {
+      "AgentEvaluation": 0,
+      "AgentInteraction": 0,
+      "CRMActivity": 0,
+      "CargoPackage": 0,
+      "CollectionAllocation": 0,
+      "CollectionTransaction": 0,
+      "CompanyKPIAssessment": 0,
+      "CompanyKPIResult": 0,
+      "Customer": 0,
+      "CustomerContact": 0,
+      "CustomerSalesAssignment": 0,
+      "Document": 0,
+      "DocumentCompanyLink": 0,
+      "DocumentOperationLink": 0,
+      "DocumentQuotationLink": 0,
+      "DocumentRFQLink": 0,
+      "KPIAssessment": 0,
+      "KPIAssessmentPeriod": 0,
+      "KPIEvidence": 0,
+      "KPIResult": 0,
+      "MonthlyExchangeRate": 0,
+      "Operation": 0,
+      "OperationFinancial": 0,
+      "OperationService": 0,
+      "OperationStatusHistory": 0,
+      "PaymentInstallment": 0,
+      "Quotation": 0,
+      "QuotationAcceptance": 0,
+      "QuotationApproval": 0,
+      "QuotationItem": 0,
+      "QuotationItemRFQService": 0,
+      "QuotationRejection": 0,
+      "QuotationSnapshot": 0,
+      "RFQ": 0,
+      "RFQAttachment": 0,
+      "RFQChangeLog": 0,
+      "RFQInformationRequest": 0,
+      "RFQReadReceipt": 0,
+      "RFQRevision": 0,
+      "RFQShipment": 0,
+      "RFQShipmentService": 0,
+      "RFQStatusHistory": 0,
+      "SALCase": 0,
+      "SALEvent": 0,
+      "ServiceStatusHistory": 0
+    },
+    "users": [
+      {
+        "id": "cmwxy5jkb00002cttj0485z3p",
+        "email": "info@amlogistics-eg.com",
+        "role": "SUPER_ADMIN",
+        "isActive": true
+      }
+    ],
+    "calendarCount": 1,
+    "holidayCount": 0,
+    "migrationCount": 30
+  },
+  "storageReferences": {
+    "rfqBucket": "rfq-documents",
+    "companyBucket": "company-documents",
+    "rfqFiles": [
+      {
+        "id": "cmxvwad8e0000ukttmfkqbrzs",
+        "storagePath": "cmxvvcvty0000kgttbzk2pqzr/55d6db4a-62b7-40a6-8902-ddc44d39e1dd-AM Logistics Portal.pdf"
+      },
+      {
+        "id": "cmxwd866c00007wtt54f0s9k9",
+        "storagePath": "cmxuxq4de0000iwttg3q8smeh/a1a56f10-0f7e-448d-bea4-88c04fa584bd-AM Logistics Portal.pdf"
+      },
+      {
+        "id": "cmxwdpto5000g7wttzo0qc5wz",
+        "storagePath": "cmxwdp0su000a7wtt41zdrif3/2ae3466f-35fe-47f7-bedc-afe561f6d3e1-AM Logistics Portal.pdf"
+      },
+      {
+        "id": "cmy4njct1000p8sttkhvijyac",
+        "storagePath": "cmy4mz6tx00028stt3v9anhd2/c93e3769-46bc-4257-bcda-f45bcfabe596-SAL-Test-Customer-Request.pdf"
+      }
+    ],
+    "documentFiles": [
+      {
+        "id": "cmxxnqnot0001zkttnu4fwaeh",
+        "storagePath": "documents/e45207fb-c7c7-45cc-a364-43b544a47f5b-________ ___ ______.pdf"
+      }
+    ],
+    "totalFiles": 5
+  },
+  "storageDeletionExecuted": false,
+  "sequencesChanged": false,
+  "schemaChanged": false
+}

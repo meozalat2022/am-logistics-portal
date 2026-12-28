@@ -8,14 +8,8 @@ export const authOptions = {
     CredentialsProvider({
       name: "AM Logistics",
       credentials: {
-        email: {
-          label: "Email",
-          type: "email",
-        },
-        password: {
-          label: "Password",
-          type: "password",
-        },
+        email: { label: "Email", type: "email" },
+        password: { label: "Password", type: "password" },
       },
 
       async authorize(credentials) {
@@ -47,6 +41,8 @@ export const authOptions = {
           name: user.name,
           email: user.email,
           role: user.role,
+          sessionVersion: user.sessionVersion,
+          mustChangePassword: user.mustChangePassword,
         };
       },
     }),
@@ -59,22 +55,65 @@ export const authOptions = {
 
   callbacks: {
     async jwt({ token, user }) {
+      // Initial login
       if (user) {
         token.id = user.id;
         token.role = user.role;
+        token.sessionVersion = user.sessionVersion;
+        token.mustChangePassword = user.mustChangePassword;
+        token.accountValid = true;
       }
+
+      if (!token.id) {
+        token.accountValid = false;
+        return token;
+      }
+
+      // Validate the account against the database.
+      const currentUser = await prisma.user.findUnique({
+        where: { id: token.id },
+        select: {
+          id: true,
+          role: true,
+          isActive: true,
+          sessionVersion: true,
+          mustChangePassword: true,
+        },
+      });
+
+      if (
+        !currentUser ||
+        !currentUser.isActive ||
+        currentUser.sessionVersion !== token.sessionVersion
+      ) {
+        token.accountValid = false;
+        return token;
+      }
+
+      token.role = currentUser.role;
+      token.mustChangePassword = currentUser.mustChangePassword;
+      token.accountValid = true;
 
       return token;
     },
 
-    async session({ session, token }) {
-      if (session.user) {
-        session.user.id = token.id;
-        session.user.role = token.role;
-      }
+   
+async session({ session, token }) {
+  if (token.accountValid !== true) {
+    session.user = null;
+    return session;
+  }
 
-      return session;
-    },
+  session.user = {
+    ...session.user,
+    id: token.id,
+    role: token.role,
+    mustChangePassword: token.mustChangePassword,
+  };
+
+  return session;
+},
+
   },
 
   pages: {

@@ -1,8 +1,6 @@
-
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { NextResponse, connection } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireApiUser } from "@/lib/apiAuth";
 
 const allowedRoles = [
   "SUPER_ADMIN",
@@ -42,19 +40,14 @@ function optionalText(value, field, maxLength) {
 }
 
 export async function PATCH(request, { params }) {
-  request.headers.get("cookie");
+    await connection();
 
   try {
-    const session = await getServerSession(authOptions);
+    const { user, response } = await requireApiUser();
 
-    if (!session?.user) {
-      return NextResponse.json(
-        { error: "Unauthorized." },
-        { status: 401 }
-      );
-    }
+    if (response) return response;
 
-    if (!allowedRoles.includes(session.user.role)) {
+    if (!allowedRoles.includes(user.role)) {
       return NextResponse.json(
         { error: "You do not have permission to manage Agent interactions." },
         { status: 403 }
@@ -205,7 +198,7 @@ export async function PATCH(request, { params }) {
             agentCompanyId: interaction.agentCompanyId,
             operationId: interaction.operationId,
             interactionId: interaction.id,
-            createdById: session.user.id,
+            createdById: user.id,
             source: "INTERACTION_PROMPT",
             interactionType: interaction.interactionType,
             interactionDate: interaction.interactionDate,

@@ -1,8 +1,7 @@
 
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { NextResponse, connection } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireApiUser } from "@/lib/apiAuth";
 
 const allowedRoles = [
   "SUPER_ADMIN",
@@ -20,53 +19,24 @@ function clean(value) {
   return typeof value === "string" ? value.trim() : "";
 }
 
-async function authorize() {
-  const session = await getServerSession(authOptions);
-
-  if (!session?.user) {
-    return {
-      authorized: false,
-      response: NextResponse.json(
-        { message: "Unauthorized" },
-        { status: 401 }
-      ),
-    };
-  }
-
-  if (!allowedRoles.includes(session.user.role)) {
-    return {
-      authorized: false,
-      response: NextResponse.json(
-        { message: "You do not have permission to create quotation revisions" },
-        { status: 403 }
-      ),
-    };
-  }
-
-  if (!session.user.id) {
-    return {
-      authorized: false,
-      response: NextResponse.json(
-        { message: "User session is missing an ID" },
-        { status: 401 }
-      ),
-    };
-  }
-
-  return {
-    authorized: true,
-    session,
-  };
-}
-
 export async function POST(request, { params }) {
-  request.headers.get("cookie");
+  await connection();
 
   try {
-    const auth = await authorize();
+    const { user, response } = await requireApiUser();
 
-    if (!auth.authorized) {
-      return auth.response;
+    if (response) {
+      return response;
+    }
+
+    if (!allowedRoles.includes(user.role)) {
+      return NextResponse.json(
+        {
+          message:
+            "You do not have permission to create quotation revisions",
+        },
+        { status: 403 }
+      );
     }
 
     const { id } = await params;
@@ -143,8 +113,8 @@ export async function POST(request, { params }) {
         data: {
           companyId: source.companyId,
           contactId: source.contactId,
-          createdById: auth.session.user.id,
-           rfqId: source.rfqId,
+          createdById: user.id,
+          rfqId: source.rfqId,
 
           status: "DRAFT",
 

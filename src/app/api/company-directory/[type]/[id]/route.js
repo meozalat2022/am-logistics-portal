@@ -1,8 +1,7 @@
 
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { NextResponse, connection } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireApiUser } from "@/lib/apiAuth";
 
 const allowedRoles = [
   "SUPER_ADMIN",
@@ -72,34 +71,37 @@ function prepareContacts(contacts) {
 }
 
 async function authorize() {
-  const session = await getServerSession(authOptions);
+  const { user, response } = await requireApiUser();
 
-  if (!session?.user) {
+  if (response) {
     return {
       authorized: false,
-      response: NextResponse.json(
-        { message: "Unauthorized" },
-        { status: 401 }
-      ),
+      response,
     };
   }
 
-  if (!allowedRoles.includes(session.user.role)) {
+  if (!allowedRoles.includes(user.role)) {
     return {
       authorized: false,
       response: NextResponse.json(
-        { message: "You do not have permission to manage this directory" },
+        {
+          message: "You do not have permission to manage this directory",
+        },
         { status: 403 }
       ),
     };
   }
 
-  return { authorized: true };
+  return {
+    authorized: true,
+    user,
+  };
 }
 
 // GET: Retrieve an individual company profile
 export async function GET(request, { params }) {
   request.headers.get("cookie");
+  await connection();
 
   try {
     const auth = await authorize();
@@ -160,7 +162,7 @@ export async function GET(request, { params }) {
 
 // PUT: Update company and its contacts
 export async function PUT(request, { params }) {
-  request.headers.get("cookie");
+  await connection();
 
   try {
     const auth = await authorize();
@@ -335,6 +337,7 @@ export async function PUT(request, { params }) {
 // PATCH: Change company status or remove its directory classification
 export async function PATCH(request, { params }) {
   request.headers.get("cookie");
+  await connection();
 
   try {
     const auth = await authorize();

@@ -1,8 +1,10 @@
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
 
-import { authOptions } from "@/lib/auth";
+import { NextResponse, connection } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireApiUser } from "@/lib/apiAuth";
+
+
+
 
 const ALLOWED_ROLES = [
   "SUPER_ADMIN",
@@ -21,24 +23,23 @@ const REQUESTABLE_STATUSES = [
 ];
 
 export async function GET(request, { params }) {
-  request.headers.get("cookie");
+  await connection();
 
   try {
-    const session = await getServerSession(authOptions);
+    
+const { user, response } = await requireApiUser();
 
-    if (!session?.user?.id) {
-      return NextResponse.json(
-        { error: "Unauthorized." },
-        { status: 401 }
-      );
-    }
+if (response) {
+  return response;
+}
 
-    if (!ALLOWED_ROLES.includes(session.user.role)) {
-      return NextResponse.json(
-        { error: "You do not have permission to view information requests." },
-        { status: 403 }
-      );
-    }
+if (!ALLOWED_ROLES.includes(user.role)) {
+  return NextResponse.json(
+    { error: "You do not have permission to view information requests." },
+    { status: 403 }
+  );
+}
+
 
     const { rfqId } = await params;
 
@@ -59,10 +60,10 @@ export async function GET(request, { params }) {
       );
     }
 
-    if (
-      session.user.role === "SALES_EXECUTIVE" &&
-      rfq.createdById !== session.user.id
-    ) {
+  if (
+  user.role === "SALES_EXECUTIVE" &&
+  rfq.createdById !== user.id
+) {
       return NextResponse.json(
         { error: "You do not have permission to access this RFQ." },
         { status: 403 }
@@ -137,24 +138,26 @@ export async function GET(request, { params }) {
 }
 
 export async function POST(request, { params }) {
-  request.headers.get("cookie");
+  await connection();
 
   try {
-    const session = await getServerSession(authOptions);
+   
+const { user, response } = await requireApiUser();
 
-    if (!session?.user?.id) {
-      return NextResponse.json(
-        { error: "Unauthorized." },
-        { status: 401 }
-      );
-    }
+if (response) {
+  return response;
+}
 
-    if (!OPERATIONS_ROLES.includes(session.user.role)) {
-      return NextResponse.json(
-        { error: "Only Operations and Super Admin can request customer information." },
-        { status: 403 }
-      );
-    }
+if (!OPERATIONS_ROLES.includes(user.role)) {
+  return NextResponse.json(
+    {
+      error:
+        "Only Operations and Super Admin can request customer information.",
+    },
+    { status: 403 }
+  );
+}
+
 
     const { rfqId } = await params;
 
@@ -213,7 +216,7 @@ export async function POST(request, { params }) {
           await tx.rFQInformationRequest.create({
             data: {
               rfqId: rfq.id,
-              requestedById: session.user.id,
+              requestedById: user.id,
               requestText,
             },
             include: {

@@ -15,31 +15,57 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  async function handleSubmit(e) {
-    e.preventDefault();
-    setError("");
-    setLoading(true);
+ 
+async function handleSubmit(e) {
+  e.preventDefault();
+  setError("");
+  setLoading(true);
 
-    try {
-      const result = await signIn("credentials", {
-        email,
-        password,
-        redirect: false,
-      });
+  try {
+    const result = await signIn("credentials", {
+      email,
+      password,
+      redirect: false,
+    });
 
-      if (result?.error) {
-        setError("Invalid email or password.");
-        return;
-      }
-
-      router.push("/");
-      router.refresh();
-    } catch {
-      setError("Unable to sign in. Please try again.");
-    } finally {
-      setLoading(false);
+    if (result?.error || !result?.ok) {
+      setError("Invalid email or password.");
+      return;
     }
+
+    // Retrieve the authenticated user's session.
+    const response = await fetch("/api/auth/session", {
+      method: "GET",
+      cache: "no-store",
+    });
+
+    if (!response.ok) {
+      setError("Unable to verify your account. Please try again.");
+      return;
+    }
+
+    const session = await response.json();
+
+    if (!session?.user) {
+      setError("Your session could not be verified. Please sign in again.");
+      return;
+    }
+
+    if (session.user.mustChangePassword) {
+      router.replace("/change-password");
+    } else {
+      router.replace("/");
+    }
+
+    router.refresh();
+  } catch (error) {
+    console.error("Login error:", error);
+    setError("Unable to sign in. Please try again.");
+  } finally {
+    setLoading(false);
   }
+}
+
 
   return (
     <main className="min-h-screen flex items-center justify-center bg-[#f5f7fa] px-5 py-10">

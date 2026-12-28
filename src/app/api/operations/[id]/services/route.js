@@ -1,8 +1,7 @@
 
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { NextResponse, connection } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireApiUser } from "@/lib/apiAuth";
 import {
   prepareCargoPackages,
   persistCargoPackages,
@@ -244,19 +243,19 @@ async function prepareFinancialSnapshot({
 
 
 export async function POST(request, { params }) {
-  request.headers.get("cookie");
+  await connection();
 
   try {
-    const session = await getServerSession(authOptions);
+    const { user, response } = await requireApiUser();
 
-    if (!session?.user) {
+    if (response) {
       return NextResponse.json(
         { error: "Unauthorized." },
         { status: 401 }
       );
     }
 
-    if (!allowedRoles.includes(session.user.role)) {
+    if (!allowedRoles.includes(user.role)) {
       return NextResponse.json(
         {
           error:
@@ -656,7 +655,7 @@ export async function POST(request, { params }) {
             serviceId: created.id,
             status: "PENDING",
             note: "Service created.",
-            changedById: session.user.id,
+            changedById: user.id,
           },
         });
 

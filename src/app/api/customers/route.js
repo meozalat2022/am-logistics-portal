@@ -1,8 +1,7 @@
 
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { NextResponse, connection } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireApiUser } from "@/lib/apiAuth";
 
 const allowedRoles = [
   "SUPER_ADMIN",
@@ -13,19 +12,14 @@ const allowedRoles = [
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function GET(request) {
-  request.headers.get("cookie");
+  await connection();
 
   try {
-    const session = await getServerSession(authOptions);
+    const { user, response } = await requireApiUser();
 
-    if (!session?.user) {
-      return NextResponse.json(
-        { message: "Unauthorized" },
-        { status: 401 }
-      );
-    }
+    if (response) return response;
 
-    if (!allowedRoles.includes(session.user.role)) {
+    if (!allowedRoles.includes(user.role)) {
       return NextResponse.json(
         { message: "You do not have permission to view customers" },
         { status: 403 }
@@ -39,8 +33,21 @@ export async function GET(request) {
     const customers = await prisma.company.findMany({
       where: {
         companyTypes: { has: "CUSTOMER" },
+
+        ...(user.role === "SALES_EXECUTIVE"
+          ? {
+              salesExecutiveAssignments: {
+                some: {
+                  salesExecutiveId: user.id,
+                  unassignedAt: null,
+                },
+              },
+            }
+          : {}),
+
         ...(status === "active" ? { isActive: true } : {}),
         ...(status === "inactive" ? { isActive: false } : {}),
+
         ...(search
           ? {
               OR: [
@@ -107,19 +114,14 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  request.headers.get("cookie");
+  await connection();
 
   try {
-    const session = await getServerSession(authOptions);
+    const { user, response } = await requireApiUser();
 
-    if (!session?.user) {
-      return NextResponse.json(
-        { message: "Unauthorized" },
-        { status: 401 }
-      );
-    }
+    if (response) return response;
 
-    if (!allowedRoles.includes(session.user.role)) {
+    if (!allowedRoles.includes(user.role)) {
       return NextResponse.json(
         { message: "You do not have permission to create customers" },
         { status: 403 }
@@ -258,37 +260,51 @@ export async function POST(request) {
       contacts[0].isPrimary = true;
     }
 
-    const customer = await prisma.company.create({
-      data: {
-        companyTypes: ["CUSTOMER"],
-        companyName,
-        address:
-          typeof body.address === "string"
-            ? body.address.trim() || null
-            : null,
-        country:
-          typeof body.country === "string"
-            ? body.country.trim() || null
-            : null,
-        taxNumber:
-          typeof body.taxNumber === "string"
-            ? body.taxNumber.trim() || null
-            : null,
-        website:
-          typeof body.website === "string"
-            ? body.website.trim() || null
-            : null,
-        notes:
-          typeof body.notes === "string"
-            ? body.notes.trim() || null
-            : null,
-        contacts: {
-          create: contacts,
+    const customer = await prisma.$transaction(async (tx) => {
+      const createdCustomer = await tx.company.create({
+        data: {
+          companyTypes: ["CUSTOMER"],
+          companyName,
+          address:
+            typeof body.address === "string"
+              ? body.address.trim() || null
+              : null,
+          country:
+            typeof body.country === "string"
+              ? body.country.trim() || null
+              : null,
+          taxNumber:
+            typeof body.taxNumber === "string"
+              ? body.taxNumber.trim() || null
+              : null,
+          website:
+            typeof body.website === "string"
+              ? body.website.trim() || null
+              : null,
+          notes:
+            typeof body.notes === "string"
+              ? body.notes.trim() || null
+              : null,
+          contacts: {
+            create: contacts,
+          },
         },
-      },
-      include: {
-        contacts: true,
-      },
+        include: {
+          contacts: true,
+        },
+      });
+
+      if (user.role === "SALES_EXECUTIVE") {
+        await tx.customerSalesAssignment.create({
+          data: {
+            companyId: createdCustomer.id,
+            salesExecutiveId: user.id,
+            assignedById: user.id,
+          },
+        });
+      }
+
+      return createdCustomer;
     });
 
     return NextResponse.json(

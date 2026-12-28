@@ -1,8 +1,7 @@
 
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { NextResponse, connection } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireApiUser } from "@/lib/apiAuth";
 
 const writeRoles = [
     "SUPER_ADMIN",
@@ -132,22 +131,19 @@ function parseAllocations(allocations) {
 }
 
 export async function POST(request, { params }) {
+    await connection();
+
     try {
-        const session = await getServerSession(authOptions);
+        const { user, response } = await requireApiUser();
+        if (response) return response;
 
-        if (!session?.user) {
-            return NextResponse.json(
-                { error: "Unauthorized." },
-                { status: 401 }
-            );
-        }
-
-        if (!writeRoles.includes(session.user.role)) {
+        if (!writeRoles.includes(user.role)) {
             return NextResponse.json(
                 { error: "You do not have permission to record collections." },
                 { status: 403 }
             );
         }
+
 
         const { operationId } = await params;
 
@@ -364,8 +360,7 @@ export async function POST(request, { params }) {
                         reference,
                         notes,
                         status: "POSTED",
-                        createdById: session.user.id,
-
+createdById: user.id,
                         allocations: {
                             create: allocations.map((allocation) => ({
                                 installment: {

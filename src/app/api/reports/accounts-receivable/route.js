@@ -1,8 +1,7 @@
 
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
+import { NextResponse, connection } from "next/server";
 import { Prisma } from "@/generated/prisma/client";
-import { authOptions } from "@/lib/auth";
+import { requireApiUser } from "@/lib/apiAuth";
 import { prisma } from "@/lib/prisma";
 
 const ALLOWED_ROLES = [
@@ -93,26 +92,23 @@ function addToMap(map, key, amount) {
 }
 
 export async function GET(request) {
-    const session = await getServerSession(authOptions);
-
-    if (!session?.user) {
-        return NextResponse.json(
-            { message: "Unauthorized." },
-            { status: 401 }
-        );
-    }
-
-    if (!ALLOWED_ROLES.includes(session.user.role)) {
-        return NextResponse.json(
-            {
-                message:
-                    "You do not have permission to access Accounts Receivable.",
-            },
-            { status: 403 }
-        );
-    }
+    await connection();
 
     try {
+        const { user, response } = await requireApiUser();
+
+        if (response) return response;
+
+        if (!ALLOWED_ROLES.includes(user.role)) {
+            return NextResponse.json(
+                {
+                    message:
+                        "You do not have permission to access Accounts Receivable.",
+                },
+                { status: 403 }
+            );
+        }
+
         const { searchParams } = new URL(request.url);
 
         const requestedDate = searchParams.get("asOf");

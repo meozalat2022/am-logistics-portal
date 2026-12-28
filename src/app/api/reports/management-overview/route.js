@@ -1,8 +1,7 @@
 
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
+import { NextResponse, connection } from "next/server";
 import { Prisma } from "@/generated/prisma/client";
-import { authOptions } from "@/lib/auth";
+import { requireApiUser } from "@/lib/apiAuth";
 import { prisma } from "@/lib/prisma";
 
 const ALLOWED_ROLES = ["SUPER_ADMIN"];
@@ -63,23 +62,20 @@ function getMonthRange(from, to) {
 }
 
 export async function GET(request) {
-    const session = await getServerSession(authOptions);
-
-    if (!session?.user) {
-        return NextResponse.json(
-            { message: "Unauthorized." },
-            { status: 401 }
-        );
-    }
-
-    if (!ALLOWED_ROLES.includes(session.user.role)) {
-        return NextResponse.json(
-            { message: "You do not have permission to access this report." },
-            { status: 403 }
-        );
-    }
+    await connection();
 
     try {
+        const { user, response } = await requireApiUser();
+
+        if (response) return response;
+
+        if (!ALLOWED_ROLES.includes(user.role)) {
+            return NextResponse.json(
+                { message: "You do not have permission to access this report." },
+                { status: 403 }
+            );
+        }
+
         const { searchParams } = new URL(request.url);
 
         const today = new Date();
@@ -416,11 +412,10 @@ export async function GET(request) {
             },
         });
 
-
         const eligibleCollections = collections.filter(
-    (collection) =>
-        collection.operationFinancial.operation.status !== "CANCELLED"
-);
+            (collection) =>
+                collection.operationFinancial.operation.status !== "CANCELLED"
+        );
 
         const months = getMonthRange(from, toInput);
 
@@ -428,8 +423,8 @@ export async function GET(request) {
 
         const currencies = [
             ...new Set(
-               eligibleCollections
-    .map((item) => item.operationFinancial.currency)
+                eligibleCollections
+                    .map((item) => item.operationFinancial.currency)
                     .filter((currency) => currency !== "USD")
             ),
         ];
@@ -448,16 +443,16 @@ export async function GET(request) {
 
         const exchangeRates = rateConditions.length
             ? await prisma.monthlyExchangeRate.findMany({
-                where: {
-                    OR: rateConditions,
-                },
-                select: {
-                    currency: true,
-                    year: true,
-                    month: true,
-                    rateToUSD: true,
-                },
-            })
+                  where: {
+                      OR: rateConditions,
+                  },
+                  select: {
+                      currency: true,
+                      year: true,
+                      month: true,
+                      rateToUSD: true,
+                  },
+              })
             : [];
 
         const exchangeRateMap = new Map();
@@ -620,6 +615,16 @@ export async function GET(request) {
             "GET /api/reports/management-overview error:",
             error
         );
+
+        if (
+            error.message?.includes("must use YYYY-MM-DD") ||
+            error.message?.includes("is not a valid calendar date")
+        ) {
+            return NextResponse.json(
+                { message: error.message },
+                { status: 400 }
+            );
+        }
 
         return NextResponse.json(
             {

@@ -1,7 +1,6 @@
 
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { NextResponse, connection } from "next/server";
+import { requireApiUser } from "@/lib/apiAuth";
 import { prisma } from "@/lib/prisma";
 
 const allowedRoles = [
@@ -89,28 +88,25 @@ function calculatePercentage(numerator, denominator) {
 }
 
 export async function GET(request) {
-    const session = await getServerSession(authOptions);
-
-    if (!session?.user) {
-        return NextResponse.json(
-            { message: "Unauthorized." },
-            { status: 401 }
-        );
-    }
-
-    const userRole = session.user.role;
-
-    if (!allowedRoles.includes(userRole)) {
-        return NextResponse.json(
-            {
-                message:
-                    "You do not have permission to access this report.",
-            },
-            { status: 403 }
-        );
-    }
+    await connection();
 
     try {
+        const { user, response } = await requireApiUser();
+
+        if (response) return response;
+
+        const userRole = user.role;
+
+        if (!allowedRoles.includes(userRole)) {
+            return NextResponse.json(
+                {
+                    message:
+                        "You do not have permission to access this report.",
+                },
+                { status: 403 }
+            );
+        }
+
         const { searchParams } = new URL(request.url);
 
         const fromInput = parseDate(
@@ -296,7 +292,7 @@ export async function GET(request) {
             for (const pair of customerExecutivePairs.values()) {
                 if (
                     userRole === "SALES_EXECUTIVE" &&
-                    pair.executiveId !== session.user.id
+                    pair.executiveId !== user.id
                 ) {
                     continue;
                 }
@@ -340,8 +336,8 @@ export async function GET(request) {
                     retentionRate === null
                         ? null
                         : Number(
-                            (retentionRate - RETENTION_TARGET).toFixed(2)
-                        ),
+                              (retentionRate - RETENTION_TARGET).toFixed(2)
+                          ),
             });
 
             for (const pair of eligiblePairs) {
@@ -413,18 +409,18 @@ export async function GET(request) {
         const salesExecutiveSummary =
             userRole === "SUPER_ADMIN"
                 ? Array.from(executiveMap.values())
-                    .map((item) => ({
-                        ...item,
-                        retentionRate: calculatePercentage(
-                            item.retainedCustomerCount,
-                            item.eligibleCustomerCount
-                        ),
-                    }))
-                    .sort((a, b) =>
-                        a.salesExecutiveName.localeCompare(
-                            b.salesExecutiveName
-                        )
-                    )
+                      .map((item) => ({
+                          ...item,
+                          retentionRate: calculatePercentage(
+                              item.retainedCustomerCount,
+                              item.eligibleCustomerCount
+                          ),
+                      }))
+                      .sort((a, b) =>
+                          a.salesExecutiveName.localeCompare(
+                              b.salesExecutiveName
+                          )
+                      )
                 : [];
 
         return NextResponse.json({
@@ -456,11 +452,11 @@ export async function GET(request) {
                     overallRetentionRate === null
                         ? null
                         : Number(
-                            (
-                                overallRetentionRate -
-                                RETENTION_TARGET
-                            ).toFixed(2)
-                        ),
+                              (
+                                  overallRetentionRate -
+                                  RETENTION_TARGET
+                              ).toFixed(2)
+                          ),
             },
 
             monthly,
@@ -474,6 +470,16 @@ export async function GET(request) {
             "GET /api/reports/customer-retention error:",
             error
         );
+
+        if (
+            error.message?.includes("must use YYYY-MM-DD") ||
+            error.message?.includes("is not a valid calendar date")
+        ) {
+            return NextResponse.json(
+                { message: error.message },
+                { status: 400 }
+            );
+        }
 
         return NextResponse.json(
             {

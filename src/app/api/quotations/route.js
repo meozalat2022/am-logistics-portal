@@ -1,7 +1,6 @@
 
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { NextResponse, connection } from "next/server";
+import { requireApiUser } from "@/lib/apiAuth";
 import { prisma } from "@/lib/prisma";
 
 const viewRoles = [
@@ -157,19 +156,16 @@ function getTransportMode(serviceType) {
 }
 
 async function authorize(allowedRoles) {
-    const session = await getServerSession(authOptions);
+    const { user, response } = await requireApiUser();
 
-    if (!session?.user) {
+    if (response) {
         return {
             authorized: false,
-            response: NextResponse.json(
-                { message: "Unauthorized" },
-                { status: 401 }
-            ),
+            response,
         };
     }
 
-    if (!allowedRoles.includes(session.user.role)) {
+    if (!allowedRoles.includes(user.role)) {
         return {
             authorized: false,
             response: NextResponse.json(
@@ -181,7 +177,7 @@ async function authorize(allowedRoles) {
 
     return {
         authorized: true,
-        session,
+        user,
     };
 }
 
@@ -365,8 +361,7 @@ function prepareItem(item, index, calculationCurrency) {
 
 // GET: List quotations
 export async function GET(request) {
-    request.headers.get("cookie");
-
+await connection();
     try {
         const auth = await authorize(viewRoles);
 
@@ -399,6 +394,9 @@ export async function GET(request) {
         }
 
         const where = {
+            ...(auth.user.role === "SALES_EXECUTIVE"
+                ? { createdById: auth.user.id }
+                : {}),
             ...(status ? { status } : {}),
             ...(companyId ? { companyId } : {}),
             ...(search
@@ -489,8 +487,7 @@ export async function GET(request) {
 
 // POST: Create a draft quotation
 export async function POST(request) {
-    request.headers.get("cookie");
-
+await connection()
     try {
         const auth = await authorize(createRoles);
 
@@ -535,8 +532,20 @@ export async function POST(request) {
             );
         }
 
-        const company = await prisma.company.findUnique({
-            where: { id: companyId },
+        const company = await prisma.company.findFirst({
+            where: {
+                id: companyId,
+                ...(auth.user.role === "SALES_EXECUTIVE"
+                    ? {
+                        salesExecutiveAssignments: {
+                            some: {
+                                salesExecutiveId: auth.user.id,
+                                unassignedAt: null,
+                            },
+                        },
+                    }
+                    : {}),
+            },
             select: {
                 id: true,
                 companyCode: true,
@@ -595,8 +604,8 @@ export async function POST(request) {
             sourceRFQ = await prisma.rFQ.findFirst({
                 where: {
                     id: rfqId,
-                    ...(auth.session.user.role === "SALES_EXECUTIVE"
-                        ? { createdById: auth.session.user.id }
+                    ...(auth.user.role === "SALES_EXECUTIVE"
+                        ? { createdById: auth.user.id }
                         : {}),
                 },
                 include: {
@@ -782,7 +791,7 @@ export async function POST(request) {
                     companyId,
                     contactId: contact?.id || null,
                     rfqId: sourceRFQ?.id || null,
-                    createdById: auth.session.user.id,
+                    createdById: auth.user.id,
                     status: "DRAFT",
                     calculationCurrency,
                     validityDays: 7,

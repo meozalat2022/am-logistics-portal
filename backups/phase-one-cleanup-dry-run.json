@@ -1,0 +1,1400 @@
+{
+  "generatedAt": "2026-12-27T09:11:17.452Z",
+  "mode": "DRY_RUN_READ_ONLY",
+  "database": "Supabase PostgreSQL",
+  "users": {
+    "all": [
+      {
+        "id": "cmwxy5jkb00002cttj0485z3p",
+        "name": "Mohammed Refat Ahmed Hashem",
+        "email": "info@amlogistics-eg.com",
+        "role": "SUPER_ADMIN",
+        "isActive": true,
+        "createdAt": "2026-11-26T19:29:54.252Z"
+      },
+      {
+        "id": "cmxa9gw8f0000wkttlnn5a1px",
+        "name": "Sales Test User",
+        "email": "sales.test@amlogistics-eg.com",
+        "role": "SALES_EXECUTIVE",
+        "isActive": true,
+        "createdAt": "2026-12-05T10:19:53.839Z"
+      }
+    ],
+    "intendedRemoval": {
+      "id": "cmxa9gw8f0000wkttlnn5a1px",
+      "name": "Sales Test User",
+      "email": "sales.test@amlogistics-eg.com",
+      "role": "SALES_EXECUTIVE",
+      "isActive": true,
+      "createdAt": "2026-12-05T10:19:53.839Z"
+    },
+    "intendedPreservation": {
+      "id": "cmwxy5jkb00002cttj0485z3p",
+      "name": "Mohammed Refat Ahmed Hashem",
+      "email": "info@amlogistics-eg.com",
+      "role": "SUPER_ADMIN",
+      "isActive": true,
+      "createdAt": "2026-11-26T19:29:54.252Z"
+    }
+  },
+  "tableCounts": [
+    {
+      "table": "AgentEvaluation",
+      "count": 2
+    },
+    {
+      "table": "AgentInteraction",
+      "count": 2
+    },
+    {
+      "table": "CRMActivity",
+      "count": 4
+    },
+    {
+      "table": "CargoPackage",
+      "count": 12
+    },
+    {
+      "table": "CollectionAllocation",
+      "count": 4
+    },
+    {
+      "table": "CollectionTransaction",
+      "count": 5
+    },
+    {
+      "table": "CompanyKPIAssessment",
+      "count": 0
+    },
+    {
+      "table": "CompanyKPIResult",
+      "count": 0
+    },
+    {
+      "table": "Customer",
+      "count": 17
+    },
+    {
+      "table": "CustomerContact",
+      "count": 14
+    },
+    {
+      "table": "CustomerSalesAssignment",
+      "count": 2
+    },
+    {
+      "table": "Document",
+      "count": 1
+    },
+    {
+      "table": "DocumentCompanyLink",
+      "count": 1
+    },
+    {
+      "table": "DocumentOperationLink",
+      "count": 0
+    },
+    {
+      "table": "DocumentQuotationLink",
+      "count": 0
+    },
+    {
+      "table": "DocumentRFQLink",
+      "count": 1
+    },
+    {
+      "table": "KPIAssessment",
+      "count": 0
+    },
+    {
+      "table": "KPIAssessmentPeriod",
+      "count": 0
+    },
+    {
+      "table": "KPIEvidence",
+      "count": 0
+    },
+    {
+      "table": "KPIResult",
+      "count": 0
+    },
+    {
+      "table": "MonthlyExchangeRate",
+      "count": 1
+    },
+    {
+      "table": "Operation",
+      "count": 19
+    },
+    {
+      "table": "OperationFinancial",
+      "count": 2
+    },
+    {
+      "table": "OperationService",
+      "count": 23
+    },
+    {
+      "table": "OperationStatusHistory",
+      "count": 2
+    },
+    {
+      "table": "PaymentInstallment",
+      "count": 4
+    },
+    {
+      "table": "Quotation",
+      "count": 18
+    },
+    {
+      "table": "QuotationAcceptance",
+      "count": 5
+    },
+    {
+      "table": "QuotationApproval",
+      "count": 2
+    },
+    {
+      "table": "QuotationItem",
+      "count": 20
+    },
+    {
+      "table": "QuotationItemRFQService",
+      "count": 8
+    },
+    {
+      "table": "QuotationRejection",
+      "count": 1
+    },
+    {
+      "table": "QuotationSnapshot",
+      "count": 6
+    },
+    {
+      "table": "RFQ",
+      "count": 9
+    },
+    {
+      "table": "RFQAttachment",
+      "count": 4
+    },
+    {
+      "table": "RFQChangeLog",
+      "count": 0
+    },
+    {
+      "table": "RFQInformationRequest",
+      "count": 1
+    },
+    {
+      "table": "RFQReadReceipt",
+      "count": 0
+    },
+    {
+      "table": "RFQRevision",
+      "count": 4
+    },
+    {
+      "table": "RFQShipment",
+      "count": 10
+    },
+    {
+      "table": "RFQShipmentService",
+      "count": 10
+    },
+    {
+      "table": "RFQStatusHistory",
+      "count": 18
+    },
+    {
+      "table": "SALCalendarSettings",
+      "count": 1
+    },
+    {
+      "table": "SALCase",
+      "count": 6
+    },
+    {
+      "table": "SALEvent",
+      "count": 18
+    },
+    {
+      "table": "SALPublicHoliday",
+      "count": 0
+    },
+    {
+      "table": "ServiceStatusHistory",
+      "count": 26
+    },
+    {
+      "table": "User",
+      "count": 2
+    },
+    {
+      "table": "_prisma_migrations",
+      "count": 30
+    }
+  ],
+  "foreignKeys": [
+    {
+      "child_schema": "public",
+      "child_table": "AgentEvaluation",
+      "child_column": "interactionId",
+      "parent_schema": "public",
+      "parent_table": "AgentInteraction",
+      "parent_column": "id",
+      "constraint_name": "AgentEvaluation_interactionId_fkey",
+      "on_delete": "SET NULL"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "CollectionAllocation",
+      "child_column": "collectionTransactionId",
+      "parent_schema": "public",
+      "parent_table": "CollectionTransaction",
+      "parent_column": "id",
+      "constraint_name": "CollectionAllocation_collectionTransactionId_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "CompanyKPIResult",
+      "child_column": "companyAssessmentId",
+      "parent_schema": "public",
+      "parent_table": "CompanyKPIAssessment",
+      "parent_column": "id",
+      "constraint_name": "CompanyKPIResult_companyAssessmentId_fkey",
+      "on_delete": "CASCADE"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "KPIEvidence",
+      "child_column": "companyResultId",
+      "parent_schema": "public",
+      "parent_table": "CompanyKPIResult",
+      "parent_column": "id",
+      "constraint_name": "KPIEvidence_companyResultId_fkey",
+      "on_delete": "CASCADE"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "AgentEvaluation",
+      "child_column": "agentCompanyId",
+      "parent_schema": "public",
+      "parent_table": "Customer",
+      "parent_column": "id",
+      "constraint_name": "AgentEvaluation_agentCompanyId_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "AgentInteraction",
+      "child_column": "agentCompanyId",
+      "parent_schema": "public",
+      "parent_table": "Customer",
+      "parent_column": "id",
+      "constraint_name": "AgentInteraction_agentCompanyId_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "CRMActivity",
+      "child_column": "customerId",
+      "parent_schema": "public",
+      "parent_table": "Customer",
+      "parent_column": "id",
+      "constraint_name": "CRMActivity_customerId_fkey",
+      "on_delete": "CASCADE"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "CustomerContact",
+      "child_column": "customerId",
+      "parent_schema": "public",
+      "parent_table": "Customer",
+      "parent_column": "id",
+      "constraint_name": "CustomerContact_customerId_fkey",
+      "on_delete": "CASCADE"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "CustomerSalesAssignment",
+      "child_column": "companyId",
+      "parent_schema": "public",
+      "parent_table": "Customer",
+      "parent_column": "id",
+      "constraint_name": "CustomerSalesAssignment_companyId_fkey",
+      "on_delete": "CASCADE"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "DocumentCompanyLink",
+      "child_column": "companyId",
+      "parent_schema": "public",
+      "parent_table": "Customer",
+      "parent_column": "id",
+      "constraint_name": "DocumentCompanyLink_companyId_fkey",
+      "on_delete": "CASCADE"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "Operation",
+      "child_column": "customerId",
+      "parent_schema": "public",
+      "parent_table": "Customer",
+      "parent_column": "id",
+      "constraint_name": "Operation_customerId_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "OperationService",
+      "child_column": "agentCompanyId",
+      "parent_schema": "public",
+      "parent_table": "Customer",
+      "parent_column": "id",
+      "constraint_name": "OperationService_agentCompanyId_fkey",
+      "on_delete": "SET NULL"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "OperationService",
+      "child_column": "carrierCompanyId",
+      "parent_schema": "public",
+      "parent_table": "Customer",
+      "parent_column": "id",
+      "constraint_name": "OperationService_carrierCompanyId_fkey",
+      "on_delete": "SET NULL"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "Quotation",
+      "child_column": "companyId",
+      "parent_schema": "public",
+      "parent_table": "Customer",
+      "parent_column": "id",
+      "constraint_name": "Quotation_companyId_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "RFQ",
+      "child_column": "companyId",
+      "parent_schema": "public",
+      "parent_table": "Customer",
+      "parent_column": "id",
+      "constraint_name": "RFQ_companyId_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "CRMActivity",
+      "child_column": "contactId",
+      "parent_schema": "public",
+      "parent_table": "CustomerContact",
+      "parent_column": "id",
+      "constraint_name": "CRMActivity_contactId_fkey",
+      "on_delete": "SET NULL"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "Quotation",
+      "child_column": "contactId",
+      "parent_schema": "public",
+      "parent_table": "CustomerContact",
+      "parent_column": "id",
+      "constraint_name": "Quotation_contactId_fkey",
+      "on_delete": "SET NULL"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "RFQ",
+      "child_column": "contactId",
+      "parent_schema": "public",
+      "parent_table": "CustomerContact",
+      "parent_column": "id",
+      "constraint_name": "RFQ_contactId_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "DocumentCompanyLink",
+      "child_column": "documentId",
+      "parent_schema": "public",
+      "parent_table": "Document",
+      "parent_column": "id",
+      "constraint_name": "DocumentCompanyLink_documentId_fkey",
+      "on_delete": "CASCADE"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "DocumentOperationLink",
+      "child_column": "documentId",
+      "parent_schema": "public",
+      "parent_table": "Document",
+      "parent_column": "id",
+      "constraint_name": "DocumentOperationLink_documentId_fkey",
+      "on_delete": "CASCADE"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "DocumentQuotationLink",
+      "child_column": "documentId",
+      "parent_schema": "public",
+      "parent_table": "Document",
+      "parent_column": "id",
+      "constraint_name": "DocumentQuotationLink_documentId_fkey",
+      "on_delete": "CASCADE"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "DocumentRFQLink",
+      "child_column": "documentId",
+      "parent_schema": "public",
+      "parent_table": "Document",
+      "parent_column": "id",
+      "constraint_name": "DocumentRFQLink_documentId_fkey",
+      "on_delete": "CASCADE"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "KPIResult",
+      "child_column": "assessmentId",
+      "parent_schema": "public",
+      "parent_table": "KPIAssessment",
+      "parent_column": "id",
+      "constraint_name": "KPIResult_assessmentId_fkey",
+      "on_delete": "CASCADE"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "CompanyKPIAssessment",
+      "child_column": "periodId",
+      "parent_schema": "public",
+      "parent_table": "KPIAssessmentPeriod",
+      "parent_column": "id",
+      "constraint_name": "CompanyKPIAssessment_periodId_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "KPIAssessment",
+      "child_column": "periodId",
+      "parent_schema": "public",
+      "parent_table": "KPIAssessmentPeriod",
+      "parent_column": "id",
+      "constraint_name": "KPIAssessment_periodId_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "KPIEvidence",
+      "child_column": "individualResultId",
+      "parent_schema": "public",
+      "parent_table": "KPIResult",
+      "parent_column": "id",
+      "constraint_name": "KPIEvidence_individualResultId_fkey",
+      "on_delete": "CASCADE"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "AgentEvaluation",
+      "child_column": "operationId",
+      "parent_schema": "public",
+      "parent_table": "Operation",
+      "parent_column": "id",
+      "constraint_name": "AgentEvaluation_operationId_fkey",
+      "on_delete": "SET NULL"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "AgentInteraction",
+      "child_column": "operationId",
+      "parent_schema": "public",
+      "parent_table": "Operation",
+      "parent_column": "id",
+      "constraint_name": "AgentInteraction_operationId_fkey",
+      "on_delete": "SET NULL"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "DocumentOperationLink",
+      "child_column": "operationId",
+      "parent_schema": "public",
+      "parent_table": "Operation",
+      "parent_column": "id",
+      "constraint_name": "DocumentOperationLink_operationId_fkey",
+      "on_delete": "CASCADE"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "OperationFinancial",
+      "child_column": "operationId",
+      "parent_schema": "public",
+      "parent_table": "Operation",
+      "parent_column": "id",
+      "constraint_name": "OperationFinancial_operationId_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "OperationService",
+      "child_column": "operationId",
+      "parent_schema": "public",
+      "parent_table": "Operation",
+      "parent_column": "id",
+      "constraint_name": "OperationService_operationId_fkey",
+      "on_delete": "CASCADE"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "OperationStatusHistory",
+      "child_column": "operationId",
+      "parent_schema": "public",
+      "parent_table": "Operation",
+      "parent_column": "id",
+      "constraint_name": "OperationStatusHistory_operationId_fkey",
+      "on_delete": "CASCADE"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "CollectionTransaction",
+      "child_column": "operationFinancialId",
+      "parent_schema": "public",
+      "parent_table": "OperationFinancial",
+      "parent_column": "id",
+      "constraint_name": "CollectionTransaction_operationFinancialId_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "PaymentInstallment",
+      "child_column": "operationFinancialId",
+      "parent_schema": "public",
+      "parent_table": "OperationFinancial",
+      "parent_column": "id",
+      "constraint_name": "PaymentInstallment_operationFinancialId_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "AgentInteraction",
+      "child_column": "serviceId",
+      "parent_schema": "public",
+      "parent_table": "OperationService",
+      "parent_column": "id",
+      "constraint_name": "AgentInteraction_serviceId_fkey",
+      "on_delete": "SET NULL"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "CargoPackage",
+      "child_column": "serviceId",
+      "parent_schema": "public",
+      "parent_table": "OperationService",
+      "parent_column": "id",
+      "constraint_name": "CargoPackage_serviceId_fkey",
+      "on_delete": "CASCADE"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "ServiceStatusHistory",
+      "child_column": "serviceId",
+      "parent_schema": "public",
+      "parent_table": "OperationService",
+      "parent_column": "id",
+      "constraint_name": "ServiceStatusHistory_serviceId_fkey",
+      "on_delete": "CASCADE"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "CollectionAllocation",
+      "child_column": "paymentInstallmentId",
+      "parent_schema": "public",
+      "parent_table": "PaymentInstallment",
+      "parent_column": "id",
+      "constraint_name": "CollectionAllocation_paymentInstallmentId_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "DocumentQuotationLink",
+      "child_column": "quotationId",
+      "parent_schema": "public",
+      "parent_table": "Quotation",
+      "parent_column": "id",
+      "constraint_name": "DocumentQuotationLink_quotationId_fkey",
+      "on_delete": "CASCADE"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "Operation",
+      "child_column": "sourceQuotationId",
+      "parent_schema": "public",
+      "parent_table": "Quotation",
+      "parent_column": "id",
+      "constraint_name": "Operation_sourceQuotationId_fkey",
+      "on_delete": "SET NULL"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "Quotation",
+      "child_column": "previousQuotationId",
+      "parent_schema": "public",
+      "parent_table": "Quotation",
+      "parent_column": "id",
+      "constraint_name": "Quotation_previousQuotationId_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "Quotation",
+      "child_column": "revisionRootId",
+      "parent_schema": "public",
+      "parent_table": "Quotation",
+      "parent_column": "id",
+      "constraint_name": "Quotation_revisionRootId_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "QuotationAcceptance",
+      "child_column": "quotationId",
+      "parent_schema": "public",
+      "parent_table": "Quotation",
+      "parent_column": "id",
+      "constraint_name": "QuotationAcceptance_quotationId_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "QuotationApproval",
+      "child_column": "quotationId",
+      "parent_schema": "public",
+      "parent_table": "Quotation",
+      "parent_column": "id",
+      "constraint_name": "QuotationApproval_quotationId_fkey",
+      "on_delete": "CASCADE"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "QuotationItem",
+      "child_column": "quotationId",
+      "parent_schema": "public",
+      "parent_table": "Quotation",
+      "parent_column": "id",
+      "constraint_name": "QuotationItem_quotationId_fkey",
+      "on_delete": "CASCADE"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "QuotationRejection",
+      "child_column": "quotationId",
+      "parent_schema": "public",
+      "parent_table": "Quotation",
+      "parent_column": "id",
+      "constraint_name": "QuotationRejection_quotationId_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "QuotationSnapshot",
+      "child_column": "quotationId",
+      "parent_schema": "public",
+      "parent_table": "Quotation",
+      "parent_column": "id",
+      "constraint_name": "QuotationSnapshot_quotationId_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "QuotationItemRFQService",
+      "child_column": "quotationItemId",
+      "parent_schema": "public",
+      "parent_table": "QuotationItem",
+      "parent_column": "id",
+      "constraint_name": "QuotationItemRFQService_quotationItemId_fkey",
+      "on_delete": "CASCADE"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "DocumentRFQLink",
+      "child_column": "rfqId",
+      "parent_schema": "public",
+      "parent_table": "RFQ",
+      "parent_column": "id",
+      "constraint_name": "DocumentRFQLink_rfqId_fkey",
+      "on_delete": "CASCADE"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "Quotation",
+      "child_column": "rfqId",
+      "parent_schema": "public",
+      "parent_table": "RFQ",
+      "parent_column": "id",
+      "constraint_name": "Quotation_rfqId_fkey",
+      "on_delete": "SET NULL"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "RFQAttachment",
+      "child_column": "rfqId",
+      "parent_schema": "public",
+      "parent_table": "RFQ",
+      "parent_column": "id",
+      "constraint_name": "RFQAttachment_rfqId_fkey",
+      "on_delete": "CASCADE"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "RFQChangeLog",
+      "child_column": "rfqId",
+      "parent_schema": "public",
+      "parent_table": "RFQ",
+      "parent_column": "id",
+      "constraint_name": "RFQChangeLog_rfqId_fkey",
+      "on_delete": "CASCADE"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "RFQInformationRequest",
+      "child_column": "rfqId",
+      "parent_schema": "public",
+      "parent_table": "RFQ",
+      "parent_column": "id",
+      "constraint_name": "RFQInformationRequest_rfqId_fkey",
+      "on_delete": "CASCADE"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "RFQReadReceipt",
+      "child_column": "rfqId",
+      "parent_schema": "public",
+      "parent_table": "RFQ",
+      "parent_column": "id",
+      "constraint_name": "RFQReadReceipt_rfqId_fkey",
+      "on_delete": "CASCADE"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "RFQRevision",
+      "child_column": "rfqId",
+      "parent_schema": "public",
+      "parent_table": "RFQ",
+      "parent_column": "id",
+      "constraint_name": "RFQRevision_rfqId_fkey",
+      "on_delete": "CASCADE"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "RFQShipment",
+      "child_column": "rfqId",
+      "parent_schema": "public",
+      "parent_table": "RFQ",
+      "parent_column": "id",
+      "constraint_name": "RFQShipment_rfqId_fkey",
+      "on_delete": "CASCADE"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "RFQStatusHistory",
+      "child_column": "rfqId",
+      "parent_schema": "public",
+      "parent_table": "RFQ",
+      "parent_column": "id",
+      "constraint_name": "RFQStatusHistory_rfqId_fkey",
+      "on_delete": "CASCADE"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "RFQAttachment",
+      "child_column": "informationRequestId",
+      "parent_schema": "public",
+      "parent_table": "RFQInformationRequest",
+      "parent_column": "id",
+      "constraint_name": "RFQAttachment_informationRequestId_fkey",
+      "on_delete": "SET NULL"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "RFQAttachment",
+      "child_column": "shipmentId",
+      "parent_schema": "public",
+      "parent_table": "RFQShipment",
+      "parent_column": "id",
+      "constraint_name": "RFQAttachment_shipmentId_fkey",
+      "on_delete": "CASCADE"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "RFQShipmentService",
+      "child_column": "shipmentId",
+      "parent_schema": "public",
+      "parent_table": "RFQShipment",
+      "parent_column": "id",
+      "constraint_name": "RFQShipmentService_shipmentId_fkey",
+      "on_delete": "CASCADE"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "QuotationItemRFQService",
+      "child_column": "rfqShipmentServiceId",
+      "parent_schema": "public",
+      "parent_table": "RFQShipmentService",
+      "parent_column": "id",
+      "constraint_name": "QuotationItemRFQService_rfqShipmentServiceId_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "SALCase",
+      "child_column": "rfqShipmentServiceId",
+      "parent_schema": "public",
+      "parent_table": "RFQShipmentService",
+      "parent_column": "id",
+      "constraint_name": "SALCase_rfqShipmentServiceId_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "SALEvent",
+      "child_column": "salCaseId",
+      "parent_schema": "public",
+      "parent_table": "SALCase",
+      "parent_column": "id",
+      "constraint_name": "SALEvent_salCaseId_fkey",
+      "on_delete": "CASCADE"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "AgentEvaluation",
+      "child_column": "createdById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "AgentEvaluation_createdById_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "AgentInteraction",
+      "child_column": "createdById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "AgentInteraction_createdById_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "CRMActivity",
+      "child_column": "createdById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "CRMActivity_createdById_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "CollectionTransaction",
+      "child_column": "createdById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "CollectionTransaction_createdById_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "CollectionTransaction",
+      "child_column": "voidedById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "CollectionTransaction_voidedById_fkey",
+      "on_delete": "SET NULL"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "CompanyKPIAssessment",
+      "child_column": "approvedById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "CompanyKPIAssessment_approvedById_fkey",
+      "on_delete": "SET NULL"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "CompanyKPIAssessment",
+      "child_column": "reviewedById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "CompanyKPIAssessment_reviewedById_fkey",
+      "on_delete": "SET NULL"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "CustomerSalesAssignment",
+      "child_column": "assignedById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "CustomerSalesAssignment_assignedById_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "CustomerSalesAssignment",
+      "child_column": "salesExecutiveId",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "CustomerSalesAssignment_salesExecutiveId_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "CustomerSalesAssignment",
+      "child_column": "unassignedById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "CustomerSalesAssignment_unassignedById_fkey",
+      "on_delete": "SET NULL"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "Document",
+      "child_column": "uploadedById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "Document_uploadedById_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "KPIAssessment",
+      "child_column": "approvedById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "KPIAssessment_approvedById_fkey",
+      "on_delete": "SET NULL"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "KPIAssessment",
+      "child_column": "employeeId",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "KPIAssessment_employeeId_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "KPIAssessment",
+      "child_column": "reviewedById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "KPIAssessment_reviewedById_fkey",
+      "on_delete": "SET NULL"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "MonthlyExchangeRate",
+      "child_column": "createdById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "MonthlyExchangeRate_createdById_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "MonthlyExchangeRate",
+      "child_column": "updatedById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "MonthlyExchangeRate_updatedById_fkey",
+      "on_delete": "SET NULL"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "Operation",
+      "child_column": "createdById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "Operation_createdById_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "Operation",
+      "child_column": "salesExecutiveId",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "Operation_salesExecutiveId_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "OperationFinancial",
+      "child_column": "createdById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "OperationFinancial_createdById_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "OperationFinancial",
+      "child_column": "updatedById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "OperationFinancial_updatedById_fkey",
+      "on_delete": "SET NULL"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "OperationService",
+      "child_column": "assignedToId",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "OperationService_assignedToId_fkey",
+      "on_delete": "SET NULL"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "OperationStatusHistory",
+      "child_column": "changedById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "OperationStatusHistory_changedById_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "Quotation",
+      "child_column": "createdById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "Quotation_createdById_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "QuotationAcceptance",
+      "child_column": "recordedById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "QuotationAcceptance_recordedById_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "QuotationApproval",
+      "child_column": "assignedToId",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "QuotationApproval_assignedToId_fkey",
+      "on_delete": "SET NULL"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "QuotationApproval",
+      "child_column": "decidedById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "QuotationApproval_decidedById_fkey",
+      "on_delete": "SET NULL"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "QuotationRejection",
+      "child_column": "recordedById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "QuotationRejection_recordedById_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "RFQ",
+      "child_column": "assignedToId",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "RFQ_assignedToId_fkey",
+      "on_delete": "SET NULL"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "RFQ",
+      "child_column": "closedById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "RFQ_closedById_fkey",
+      "on_delete": "SET NULL"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "RFQ",
+      "child_column": "createdById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "RFQ_createdById_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "RFQAttachment",
+      "child_column": "uploadedById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "RFQAttachment_uploadedById_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "RFQChangeLog",
+      "child_column": "changedById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "RFQChangeLog_changedById_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "RFQInformationRequest",
+      "child_column": "requestedById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "RFQInformationRequest_requestedById_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "RFQInformationRequest",
+      "child_column": "respondedById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "RFQInformationRequest_respondedById_fkey",
+      "on_delete": "SET NULL"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "RFQReadReceipt",
+      "child_column": "userId",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "RFQReadReceipt_userId_fkey",
+      "on_delete": "CASCADE"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "RFQRevision",
+      "child_column": "createdById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "RFQRevision_createdById_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "RFQStatusHistory",
+      "child_column": "changedById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "RFQStatusHistory_changedById_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "SALCalendarSettings",
+      "child_column": "createdById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "SALCalendarSettings_createdById_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "SALCalendarSettings",
+      "child_column": "updatedById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "SALCalendarSettings_updatedById_fkey",
+      "on_delete": "SET NULL"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "SALCase",
+      "child_column": "assignedToId",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "SALCase_assignedToId_fkey",
+      "on_delete": "SET NULL"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "SALCase",
+      "child_column": "exceptionApprovedById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "SALCase_exceptionApprovedById_fkey",
+      "on_delete": "SET NULL"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "SALEvent",
+      "child_column": "actorId",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "SALEvent_actorId_fkey",
+      "on_delete": "SET NULL"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "SALPublicHoliday",
+      "child_column": "createdById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "SALPublicHoliday_createdById_fkey",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "SALPublicHoliday",
+      "child_column": "updatedById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "SALPublicHoliday_updatedById_fkey",
+      "on_delete": "SET NULL"
+    },
+    {
+      "child_schema": "public",
+      "child_table": "ServiceStatusHistory",
+      "child_column": "changedById",
+      "parent_schema": "public",
+      "parent_table": "User",
+      "parent_column": "id",
+      "constraint_name": "ServiceStatusHistory_changedById_fkey",
+      "on_delete": "RESTRICT"
+    }
+  ],
+  "storageReferences": {
+    "rfqAttachments": [
+      {
+        "id": "cmxvwad8e0000ukttmfkqbrzs",
+        "rfqId": "cmxvvcvty0000kgttbzk2pqzr",
+        "originalFilename": "AM Logistics Portal.pdf",
+        "storagePath": "cmxvvcvty0000kgttbzk2pqzr/55d6db4a-62b7-40a6-8902-ddc44d39e1dd-AM Logistics Portal.pdf"
+      },
+      {
+        "id": "cmxwd866c00007wtt54f0s9k9",
+        "rfqId": "cmxuxq4de0000iwttg3q8smeh",
+        "originalFilename": "AM Logistics Portal.pdf",
+        "storagePath": "cmxuxq4de0000iwttg3q8smeh/a1a56f10-0f7e-448d-bea4-88c04fa584bd-AM Logistics Portal.pdf"
+      },
+      {
+        "id": "cmxwdpto5000g7wttzo0qc5wz",
+        "rfqId": "cmxwdp0su000a7wtt41zdrif3",
+        "originalFilename": "AM Logistics Portal.pdf",
+        "storagePath": "cmxwdp0su000a7wtt41zdrif3/2ae3466f-35fe-47f7-bedc-afe561f6d3e1-AM Logistics Portal.pdf"
+      },
+      {
+        "id": "cmy4njct1000p8sttkhvijyac",
+        "rfqId": "cmy4mz6tx00028stt3v9anhd2",
+        "originalFilename": "SAL-Test-Customer-Request.pdf",
+        "storagePath": "cmy4mz6tx00028stt3v9anhd2/c93e3769-46bc-4257-bcda-f45bcfabe596-SAL-Test-Customer-Request.pdf"
+      }
+    ],
+    "documents": [
+      {
+        "id": "cmxxnqnot0001zkttnu4fwaeh",
+        "title": "Shipment 1234",
+        "category": "SHIPPING_DOCUMENT",
+        "storagePath": "documents/e45207fb-c7c7-45cc-a364-43b544a47f5b-________ ___ ______.pdf"
+      }
+    ]
+  },
+  "configurationToReview": {
+    "calendarSettings": [
+      {
+        "id": "default",
+        "timeZone": "Africa/Cairo",
+        "workingDays": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "openingTime": "09:00",
+        "closingTime": "17:00",
+        "createdById": "cmwxy5jkb00002cttj0485z3p",
+        "updatedById": null,
+        "createdAt": "2026-12-26T13:24:23.332Z",
+        "updatedAt": "2026-12-26T13:24:23.332Z"
+      }
+    ],
+    "publicHolidays": [],
+    "exchangeRates": [
+      {
+        "id": "cmy087nbk0000hwtt5wx5qlc6",
+        "currency": "EGP",
+        "year": 2026,
+        "month": 12,
+        "rateToUSD": "0.01856",
+        "createdAt": "2026-12-23T14:26:43.280Z"
+      }
+    ]
+  },
+  "safetyChecks": {
+    "testUserFound": true,
+    "superAdminFound": true,
+    "superAdminRoleValid": true,
+    "schemaChanges": false,
+    "databaseDeletes": false,
+    "databaseUpdates": false,
+    "tableTruncation": false,
+    "sequenceResets": false,
+    "storageDeletes": false
+  }
+}

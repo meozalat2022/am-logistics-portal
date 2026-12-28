@@ -1,8 +1,7 @@
 
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { NextResponse, connection } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireApiUser } from "@/lib/apiAuth";
 
 const allowedRoles = [
   "SUPER_ADMIN",
@@ -28,44 +27,20 @@ const allowedInteractionTypes = [
   "OPERATION_COMPLETION",
 ];
 
-async function authorize() {
-  const session = await getServerSession(authOptions);
-
-  if (!session?.user) {
-    return {
-      authorized: false,
-      response: NextResponse.json(
-        { message: "Unauthorized" },
-        { status: 401 }
-      ),
-    };
-  }
-
-  if (!allowedRoles.includes(session.user.role)) {
-    return {
-      authorized: false,
-      response: NextResponse.json(
-        { message: "You do not have permission to access agent evaluations" },
-        { status: 403 }
-      ),
-    };
-  }
-
-  return {
-    authorized: true,
-    session,
-  };
-}
-
-// GET: Retrieve an agent's evaluation history
+// GET: Retrieve an agent's evaluation history.
 export async function GET(request, { params }) {
-  request.headers.get("cookie");
+  await connection();
 
   try {
-    const auth = await authorize();
+    const { user, response } = await requireApiUser();
 
-    if (!auth.authorized) {
-      return auth.response;
+    if (response) return response;
+
+    if (!allowedRoles.includes(user.role)) {
+      return NextResponse.json(
+        { message: "You do not have permission to access agent evaluations" },
+        { status: 403 }
+      );
     }
 
     const { id } = await params;
@@ -157,15 +132,20 @@ export async function GET(request, { params }) {
   }
 }
 
-// POST: Create a new agent evaluation
+// POST: Create a new agent evaluation.
 export async function POST(request, { params }) {
-  request.headers.get("cookie");
+  await connection();
 
   try {
-    const auth = await authorize();
+    const { user, response } = await requireApiUser();
 
-    if (!auth.authorized) {
-      return auth.response;
+    if (response) return response;
+
+    if (!allowedRoles.includes(user.role)) {
+      return NextResponse.json(
+        { message: "You do not have permission to access agent evaluations" },
+        { status: 403 }
+      );
     }
 
     const { id } = await params;
@@ -255,7 +235,7 @@ export async function POST(request, { params }) {
       data: {
         agentCompanyId: id,
         operationId: operationId || null,
-        createdById: auth.session.user.id,
+        createdById: user.id,
         source,
         interactionType,
         interactionDate,

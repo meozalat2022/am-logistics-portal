@@ -1,8 +1,7 @@
 
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
+import { NextResponse, connection } from "next/server";
 import { Prisma } from "@/generated/prisma/client";
-import { authOptions } from "@/lib/auth";
+import { requireApiUser } from "@/lib/apiAuth";
 import { prisma } from "@/lib/prisma";
 
 const allowedRoles = [
@@ -50,25 +49,22 @@ function serializeAmount(value) {
 }
 
 export async function GET(request) {
-    const session = await getServerSession(authOptions);
-
-    if (!session?.user) {
-        return NextResponse.json(
-            { message: "Unauthorized." },
-            { status: 401 }
-        );
-    }
-
-    const userRole = session.user.role;
-
-    if (!allowedRoles.includes(userRole)) {
-        return NextResponse.json(
-            { message: "You do not have permission to access this report." },
-            { status: 403 }
-        );
-    }
+    await connection();
 
     try {
+        const { user, response } = await requireApiUser();
+
+        if (response) return response;
+
+        const userRole = user.role;
+
+        if (!allowedRoles.includes(userRole)) {
+            return NextResponse.json(
+                { message: "You do not have permission to access this report." },
+                { status: 403 }
+            );
+        }
+
         const { searchParams } = new URL(request.url);
 
         const from = parseDate(searchParams.get("from"), "from");
@@ -85,7 +81,6 @@ export async function GET(request) {
         const toExclusive = toInput
             ? new Date(toInput.getTime() + 24 * 60 * 60 * 1000)
             : null;
-
 
         const isWithinSelectedRange = (date) => {
             if (!date) return false;
@@ -118,7 +113,7 @@ export async function GET(request) {
             },
 
             ...(userRole === "SALES_EXECUTIVE"
-                ? { salesExecutiveId: session.user.id }
+                ? { salesExecutiveId: user.id }
                 : {}),
         };
 
@@ -130,8 +125,8 @@ export async function GET(request) {
 
                 ...(serviceDateConditions.length > 0
                     ? {
-                        OR: serviceDateConditions,
-                    }
+                          OR: serviceDateConditions,
+                      }
                     : {}),
             },
 
@@ -264,7 +259,6 @@ export async function GET(request) {
                     costRecordedAt: service.costRecordedAt,
                     reason: statusReason,
                 });
-
             } else {
                 const revenueMonth = formatMonth(service.revenueRecordedAt);
                 const costMonth = formatMonth(service.costRecordedAt);
@@ -303,7 +297,6 @@ export async function GET(request) {
                     totalCost = addAmount(totalCost, costUSD);
                 }
             }
-
 
             serviceDetails.push({
                 serviceId: service.id,
@@ -347,6 +340,7 @@ export async function GET(request) {
                 dataStatus,
                 statusReason,
             });
+
             totalGrossProfit = totalRevenue.minus(totalCost);
         }
 
@@ -390,6 +384,16 @@ export async function GET(request) {
         });
     } catch (error) {
         console.error("GET /api/reports/gross-profit error:", error);
+
+        if (
+            error.message?.includes("must use YYYY-MM-DD") ||
+            error.message?.includes("is not a valid calendar date")
+        ) {
+            return NextResponse.json(
+                { message: error.message },
+                { status: 400 }
+            );
+        }
 
         return NextResponse.json(
             {

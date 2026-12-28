@@ -1,9 +1,7 @@
-
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
+import { NextResponse, connection } from "next/server";
 import { Prisma } from "@/generated/prisma/client";
-import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { requireApiUser } from "@/lib/apiAuth";
 
 const managementRoles = [
   "SUPER_ADMIN",
@@ -35,45 +33,18 @@ function serializeRate(rate) {
 }
 
 export async function PATCH(request, { params }) {
-  const session = await getServerSession(authOptions);
-
-  if (!session?.user) {
-    return NextResponse.json(
-      { message: "Unauthorized." },
-      { status: 401 }
-    );
-  }
-
-  if (!managementRoles.includes(session.user.role)) {
-    return NextResponse.json(
-      { message: "You do not have permission to manage exchange rates." },
-      { status: 403 }
-    );
-  }
+  await connection();
 
   try {
-    const { rateId } = await params;
+    const { user, response } = await requireApiUser();
+    if (response) return response;
 
-    if (!rateId) {
+    if (!managementRoles.includes(user.role)) {
       return NextResponse.json(
-        { message: "Exchange rate ID is required." },
-        { status: 400 }
+        { message: "You do not have permission to manage exchange rates." },
+        { status: 403 }
       );
     }
-
-    const body = await request.json();
-
-    if (
-      body.rateToUSD === undefined ||
-      body.rateToUSD === null ||
-      body.rateToUSD === ""
-    ) {
-      return NextResponse.json(
-        { message: "Exchange rate is required." },
-        { status: 400 }
-      );
-    }
-
     let rateToUSD;
 
     try {
@@ -115,7 +86,7 @@ export async function PATCH(request, { params }) {
       where: { id: rateId },
       data: {
         rateToUSD,
-        updatedById: session.user.id,
+updatedById: user.id,
       },
       include: {
         createdBy: {

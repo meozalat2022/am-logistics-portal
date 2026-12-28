@@ -1,7 +1,6 @@
 
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { NextResponse, connection } from "next/server";
+import { requireApiUser } from "@/lib/apiAuth";
 import { prisma } from "@/lib/prisma";
 
 const allowedRoles = [
@@ -53,8 +52,6 @@ function getMonthEntry(map, month) {
     return map.get(month);
 }
 
-
-
 function getMonthsInRange(from, to) {
     if (!from || !to) return [];
 
@@ -77,7 +74,6 @@ function getMonthsInRange(from, to) {
 
     while (current <= last) {
         months.push(current.toISOString().slice(0, 7));
-
         current.setUTCMonth(current.getUTCMonth() + 1);
     }
 
@@ -85,28 +81,25 @@ function getMonthsInRange(from, to) {
 }
 
 export async function GET(request) {
-    const session = await getServerSession(authOptions);
-
-    if (!session?.user) {
-        return NextResponse.json(
-            { message: "Unauthorized." },
-            { status: 401 }
-        );
-    }
-
-    const userRole = session.user.role;
-
-    if (!allowedRoles.includes(userRole)) {
-        return NextResponse.json(
-            {
-                message:
-                    "You do not have permission to access this report.",
-            },
-            { status: 403 }
-        );
-    }
+    await connection();
 
     try {
+        const { user, response } = await requireApiUser();
+
+        if (response) return response;
+
+        const userRole = user.role;
+
+        if (!allowedRoles.includes(userRole)) {
+            return NextResponse.json(
+                {
+                    message:
+                        "You do not have permission to access this report.",
+                },
+                { status: 403 }
+            );
+        }
+
         const { searchParams } = new URL(request.url);
 
         const from = parseDate(
@@ -287,7 +280,7 @@ export async function GET(request) {
             .filter((customer) => {
                 if (
                     userRole === "SALES_EXECUTIVE" &&
-                    customer.salesExecutive?.id !== session.user.id
+                    customer.salesExecutive?.id !== user.id
                 ) {
                     return false;
                 }
@@ -340,44 +333,44 @@ export async function GET(request) {
         }
 
         // Include every month in an explicitly selected date range,
-// including months with zero qualifying customers.
-if (from && toInput) {
-    const selectedMonths = getMonthsInRange(
-        from,
-        toInput
-    );
+        // including months with zero qualifying customers.
+        if (from && toInput) {
+            const selectedMonths = getMonthsInRange(
+                from,
+                toInput
+            );
 
-    for (const month of selectedMonths) {
-        getMonthEntry(monthlyMap, month);
-    }
-}
+            for (const month of selectedMonths) {
+                getMonthEntry(monthlyMap, month);
+            }
+        }
 
-const monthly = Array.from(monthlyMap.values())
-    .sort((a, b) =>
-        a.month.localeCompare(b.month)
-    )
-    .map((item) => {
-        const targetApplicable =
-            item.month >= KPI_START_MONTH;
+        const monthly = Array.from(monthlyMap.values())
+            .sort((a, b) =>
+                a.month.localeCompare(b.month)
+            )
+            .map((item) => {
+                const targetApplicable =
+                    item.month >= KPI_START_MONTH;
 
-        return {
-            month: item.month,
-            newActiveCustomerCount:
-                item.newActiveCustomerCount,
-            monthlyTarget: targetApplicable
-                ? MONTHLY_TARGET
-                : null,
-            achievementPercentage:
-                targetApplicable
-                    ? Number(
-                        (
-                            item.newActiveCustomerCount /
-                            MONTHLY_TARGET
-                        ) * 100
-                    ).toFixed(2)
-                    : null,
-        };
-    });
+                return {
+                    month: item.month,
+                    newActiveCustomerCount:
+                        item.newActiveCustomerCount,
+                    monthlyTarget: targetApplicable
+                        ? MONTHLY_TARGET
+                        : null,
+                    achievementPercentage:
+                        targetApplicable
+                            ? Number(
+                                (
+                                    item.newActiveCustomerCount /
+                                    MONTHLY_TARGET
+                                ) * 100
+                            ).toFixed(2)
+                            : null,
+                };
+            });
 
         const customerDetails = customers.map(
             (customer) => ({
@@ -432,18 +425,18 @@ const monthly = Array.from(monthlyMap.values())
                     "Historical operation salesExecutiveId",
             },
 
-           summary: {
-    newActiveCustomerCount: customers.length,
-    monthlyTarget: MONTHLY_TARGET,
-    targetApplicable: (
-        toInput
-            ? toInput >= new Date(`${KPI_START_MONTH}-01T00:00:00.000Z`)
-            : from
-                ? from >= new Date(`${KPI_START_MONTH}-01T00:00:00.000Z`) ||
-                  new Date() >= new Date(`${KPI_START_MONTH}-01T00:00:00.000Z`)
-                : new Date() >= new Date(`${KPI_START_MONTH}-01T00:00:00.000Z`)
-    ),
-},
+            summary: {
+                newActiveCustomerCount: customers.length,
+                monthlyTarget: MONTHLY_TARGET,
+                targetApplicable: (
+                    toInput
+                        ? toInput >= new Date(`${KPI_START_MONTH}-01T00:00:00.000Z`)
+                        : from
+                            ? from >= new Date(`${KPI_START_MONTH}-01T00:00:00.000Z`) ||
+                              new Date() >= new Date(`${KPI_START_MONTH}-01T00:00:00.000Z`)
+                            : new Date() >= new Date(`${KPI_START_MONTH}-01T00:00:00.000Z`)
+                ),
+            },
 
             monthly,
 

@@ -1,8 +1,7 @@
 
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { NextResponse, connection } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireApiUser } from "@/lib/apiAuth";
 import {
     prepareCargoPackages,
     persistCargoPackages,
@@ -206,19 +205,19 @@ function presentOperation(operation) {
 
 // GET /api/operations
 export async function GET(request) {
-    request.headers.get("cookie");
+    await connection();
 
     try {
-        const session = await getServerSession(authOptions);
+        const { user, response } = await requireApiUser();
 
-        if (!session?.user) {
+        if (response) {
             return NextResponse.json(
                 { error: "Unauthorized." },
                 { status: 401 }
             );
         }
 
-        if (!allowedRoles.includes(session.user.role)) {
+        if (!allowedRoles.includes(user.role)) {
             return NextResponse.json(
                 { error: "You are not authorized to view operations." },
                 { status: 403 }
@@ -670,19 +669,19 @@ export async function GET(request) {
 
 // POST /api/operations
 export async function POST(request) {
-    request.headers.get("cookie");
+    await connection();
 
     try {
-        const session = await getServerSession(authOptions);
+        const { user, response } = await requireApiUser();
 
-        if (!session?.user) {
+        if (response) {
             return NextResponse.json(
                 { error: "Unauthorized." },
                 { status: 401 }
             );
         }
 
-        if (!allowedRoles.includes(session.user.role)) {
+        if (!allowedRoles.includes(user.role)) {
             return NextResponse.json(
                 { error: "You do not have permission to create operations." },
                 { status: 403 }
@@ -1125,7 +1124,7 @@ export async function POST(request) {
                             create: {
                                 status: "PENDING",
                                 note: "Service created.",
-                                changedById: session.user.id,
+                                changedById: user.id,
                             },
                         },
                     };
@@ -1233,7 +1232,7 @@ export async function POST(request) {
                 const createdOperation = await tx.operation.create({
                     data: {
                         companyId: customerId.trim(),
-                        createdById: session.user.id,
+                        createdById: user.id,
                         salesExecutiveId: normalizedSalesExecutiveId,
                         title: optionalText(
                             title,

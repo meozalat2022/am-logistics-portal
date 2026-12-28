@@ -1,8 +1,8 @@
 
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { NextResponse, connection } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireApiUser } from "@/lib/apiAuth";
+
 
 const viewRoles = [
     "SUPER_ADMIN",
@@ -221,17 +221,15 @@ function prepareDraftShipments(shipments) {
 }
 
 export async function GET(request, { params }) {
+    await connection();
     try {
-        const session = await getServerSession(authOptions);
+        const { user, response } = await requireApiUser();
 
-        if (!session?.user) {
-            return NextResponse.json(
-                { message: "Unauthorized" },
-                { status: 401 }
-            );
+        if (response) {
+            return response;
         }
 
-        if (!viewRoles.includes(session.user.role)) {
+        if (!viewRoles.includes(user.role)) {
             return NextResponse.json(
                 { message: "You do not have permission to access RFQs" },
                 { status: 403 }
@@ -249,8 +247,8 @@ export async function GET(request, { params }) {
 
         const where = {
             id: rfqId,
-            ...(session.user.role === "SALES_EXECUTIVE"
-                ? { createdById: session.user.id }
+            ...(user.role === "SALES_EXECUTIVE"
+                ? { createdById: user.id }
                 : {}),
         };
 
@@ -472,17 +470,17 @@ export async function GET(request, { params }) {
             );
         }
 
-        if (session.user.role === "OPERATIONS_SPECIALIST") {
+        if (user.role === "OPERATIONS_SPECIALIST") {
             await prisma.rFQReadReceipt.upsert({
                 where: {
                     rfqId_userId: {
                         rfqId,
-                        userId: session.user.id,
+                        userId: user.id,
                     },
                 },
                 create: {
                     rfqId,
-                    userId: session.user.id,
+                    userId: user.id,
                 },
                 update: {
                     openedAt: new Date(),
@@ -522,19 +520,16 @@ export async function GET(request, { params }) {
 
 // PATCH: Update an RFQ while it is still a draft.
 export async function PATCH(request, { params }) {
-    try {
-        const session = await getServerSession(authOptions);
+    await connection();
 
-        if (!session?.user) {
-            return NextResponse.json(
-                { message: "Unauthorized" },
-                { status: 401 }
-            );
+    try {
+        const { user, response } = await requireApiUser();
+
+        if (response) {
+            return response;
         }
 
-        if (
-            !["SUPER_ADMIN", "SALES_EXECUTIVE"].includes(session.user.role)
-        ) {
+        if (!["SUPER_ADMIN", "SALES_EXECUTIVE"].includes(user.role)) {
             return NextResponse.json(
                 { message: "You do not have permission to edit RFQ drafts." },
                 { status: 403 }
@@ -589,6 +584,16 @@ export async function PATCH(request, { params }) {
                 id: companyId,
                 companyTypes: { has: "CUSTOMER" },
                 isActive: true,
+                ...(user.role === "SALES_EXECUTIVE"
+                    ? {
+                        salesExecutiveAssignments: {
+                            some: {
+                                salesExecutiveId: user.id,
+                                unassignedAt: null,
+                            },
+                        },
+                    }
+                    : {}),
             },
             select: { id: true },
         });
@@ -620,9 +625,9 @@ export async function PATCH(request, { params }) {
             const where = {
                 id: rfqId,
                 status: "DRAFT",
-                ...(session.user.role === "SALES_EXECUTIVE"
-                    ? { createdById: session.user.id }
-                    : {}),
+                ...(user.role === "SALES_EXECUTIVE"
+    ? { createdById: user.id }
+    : {}),
             };
 
             const existing = await tx.rFQ.findFirst({
@@ -687,7 +692,7 @@ export async function PATCH(request, { params }) {
                 data: {
                     rfqId,
                     revisionNumber: revisionNumber + 1,
-                    createdById: session.user.id,
+                    createdById: user.id,
                     reason: "Draft updated.",
                     snapshotData: {
                         companyId: existing.companyId,
@@ -803,9 +808,9 @@ export async function PATCH(request, { params }) {
                 where: {
                     id: rfqId,
                     status: "DRAFT",
-                    ...(session.user.role === "SALES_EXECUTIVE"
-                        ? { createdById: session.user.id }
-                        : {}),
+                    ...(user.role === "SALES_EXECUTIVE"
+    ? { createdById: user.id }
+    : {}),
                 },
                 data: {
                     companyId,
@@ -879,22 +884,20 @@ export async function PATCH(request, { params }) {
 
 // POST: Submit an RFQ for Operations review.
 export async function POST(request, { params }) {
+    await connection();
     try {
-        const session = await getServerSession(authOptions);
+        const { user, response } = await requireApiUser();
 
-        if (!session?.user) {
-            return NextResponse.json(
-                { message: "Unauthorized" },
-                { status: 401 }
-            );
-        }
+if (response) {
+    return response;
+}
 
-        if (!["SUPER_ADMIN", "SALES_EXECUTIVE"].includes(session.user.role)) {
-            return NextResponse.json(
-                { message: "You do not have permission to submit RFQs." },
-                { status: 403 }
-            );
-        }
+if (!["SUPER_ADMIN", "SALES_EXECUTIVE"].includes(user.role)) {
+    return NextResponse.json(
+        { message: "You do not have permission to submit RFQs." },
+        { status: 403 }
+    );
+}
 
         const { rfqId } = await params;
 
@@ -909,9 +912,9 @@ export async function POST(request, { params }) {
             const where = {
                 id: rfqId,
                 status: "DRAFT",
-                ...(session.user.role === "SALES_EXECUTIVE"
-                    ? { createdById: session.user.id }
-                    : {}),
+                ...(user.role === "SALES_EXECUTIVE"
+    ? { createdById: user.id }
+    : {}),
             };
 
             const rfq = await tx.rFQ.findFirst({
@@ -994,7 +997,7 @@ export async function POST(request, { params }) {
                     oldStatus: "DRAFT",
                     newStatus: "SUBMITTED",
                     comments: "RFQ submitted for Operations review.",
-                    changedById: session.user.id,
+                    changedById: user.id,
                 },
             });
 

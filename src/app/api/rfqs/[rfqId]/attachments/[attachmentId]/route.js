@@ -1,12 +1,13 @@
 
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+
+import { NextResponse, connection } from "next/server";
+import { requireApiUser } from "@/lib/apiAuth";
 import { prisma } from "@/lib/prisma";
 import {
   createRFQDocumentSignedUrl,
   deleteRFQDocument,
 } from "@/lib/rfqStorage";
+
 
 const ALLOWED_ROLES = [
   "SUPER_ADMIN",
@@ -20,25 +21,24 @@ const OPERATIONS_ROLES = [
 ];
 
 export async function GET(request, { params }) {
-  request.headers.get("cookie");
-
+await connection();
   try {
-    const session = await getServerSession(authOptions);
+    
+const { user, response } = await requireApiUser();
 
-    if (!session?.user?.id) {
-      return NextResponse.json(
-        { error: "Unauthorized." },
-        { status: 401 }
-      );
-    }
+if (response) {
+  return response;
+}
 
-    if (!ALLOWED_ROLES.includes(session.user.role)) {
-      return NextResponse.json(
-        { error: "You do not have permission to access RFQ documents." },
-        { status: 403 }
-      );
-    }
+if (!ALLOWED_ROLES.includes(user.role)) {
+  return NextResponse.json(
+    { error: "You do not have permission to access RFQ documents." },
+    { status: 403 }
+  );
+}
 
+
+   
     const { rfqId, attachmentId } = await params;
 
     if (!rfqId || !attachmentId) {
@@ -76,12 +76,12 @@ export async function GET(request, { params }) {
     }
 
     const isOperationsUser = OPERATIONS_ROLES.includes(
-      session.user.role
+      user.role
     );
 
     if (
       !isOperationsUser &&
-      attachment.rfq.createdById !== session.user.id
+      attachment.rfq.createdById !== user.id
     ) {
       return NextResponse.json(
         { error: "You do not have access to this RFQ document." },
@@ -114,24 +114,22 @@ export async function GET(request, { params }) {
 }
 
 export async function DELETE(request, { params }) {
-  request.headers.get("cookie");
-
+await connection();
   try {
-    const session = await getServerSession(authOptions);
+    
+const { user, response } = await requireApiUser();
 
-    if (!session?.user?.id) {
-      return NextResponse.json(
-        { error: "Unauthorized." },
-        { status: 401 }
-      );
-    }
+if (response) {
+  return response;
+}
 
-    if (!ALLOWED_ROLES.includes(session.user.role)) {
-      return NextResponse.json(
-        { error: "You do not have permission to delete RFQ documents." },
-        { status: 403 }
-      );
-    }
+if (!ALLOWED_ROLES.includes(user.role)) {
+  return NextResponse.json(
+    { error: "You do not have permission to delete RFQ documents." },
+    { status: 403 }
+  );
+}
+
 
     const { rfqId, attachmentId } = await params;
 
@@ -177,12 +175,12 @@ export async function DELETE(request, { params }) {
     }
 
     const isOperationsUser = OPERATIONS_ROLES.includes(
-      session.user.role
+      user.role
     );
 
     if (
       !isOperationsUser &&
-      attachment.rfq.createdById !== session.user.id
+      attachment.rfq.createdById !== user.id
     ) {
       return NextResponse.json(
         { error: "You do not have permission to delete this RFQ document." },

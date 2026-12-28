@@ -1,6 +1,5 @@
 
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { requireApiUser } from "@/lib/apiAuth";
 import { prisma } from "@/lib/prisma";
 
 const GENERAL_DOCUMENT_ROLES = [
@@ -33,19 +32,30 @@ const ALL_DOCUMENT_LINKS_EMPTY = {
  * Gets the authenticated, active user from the current session.
  * The database role is used as the authoritative role.
  */
+/**
+ * Gets the authenticated, active user from the current session.
+ * The shared API authentication helper validates:
+ * - Authentication
+ * - Account active status
+ * - Session version
+ * - Mandatory password change
+ *
+ * The database role remains authoritative.
+ */
 export async function getDocumentAccessContext() {
-  const session = await getServerSession(authOptions);
+  const { user: authenticatedUser, response } =
+    await requireApiUser();
 
-  if (!session?.user?.id) {
+  if (response) {
     return {
       user: null,
-      status: 401,
-      message: "Unauthorized",
+      status: response.status,
+      message: "Unauthorized or password change required.",
     };
   }
 
   const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
+    where: { id: authenticatedUser.id },
     select: {
       id: true,
       role: true,

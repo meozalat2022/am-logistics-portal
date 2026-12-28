@@ -1,8 +1,7 @@
 
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { NextResponse, connection } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireApiUser } from "@/lib/apiAuth";
 
 const allowedRoles = ["SUPER_ADMIN", "SALES_EXECUTIVE"];
 
@@ -67,19 +66,14 @@ function presentActivity(activity) {
 
 // GET /api/crm-activities
 export async function GET(request) {
-  request.headers.get("cookie");
+  await connection();
 
   try {
-    const session = await getServerSession(authOptions);
+    const { user, response } = await requireApiUser();
 
-    if (!session?.user) {
-      return NextResponse.json(
-        { message: "Unauthorized" },
-        { status: 401 }
-      );
-    }
+    if (response) return response;
 
-    if (!allowedRoles.includes(session.user.role)) {
+    if (!allowedRoles.includes(user.role)) {
       return NextResponse.json(
         { message: "You do not have permission to view CRM activities" },
         { status: 403 }
@@ -110,8 +104,8 @@ export async function GET(request) {
     }
 
     const where = {
-      ...(session.user.role === "SALES_EXECUTIVE"
-        ? { createdById: session.user.id }
+      ...(user.role === "SALES_EXECUTIVE"
+        ? { createdById: user.id }
         : {}),
       ...(customerId ? { companyId: customerId } : {}),
       ...(activityType ? { activityType } : {}),
@@ -190,17 +184,14 @@ export async function GET(request) {
 
 // POST /api/crm-activities
 export async function POST(request) {
+  await connection();
+
   try {
-    const session = await getServerSession(authOptions);
+    const { user, response } = await requireApiUser();
 
-    if (!session?.user) {
-      return NextResponse.json(
-        { message: "Unauthorized" },
-        { status: 401 }
-      );
-    }
+    if (response) return response;
 
-    if (!allowedRoles.includes(session.user.role)) {
+    if (!allowedRoles.includes(user.role)) {
       return NextResponse.json(
         { message: "You do not have permission to create CRM activities" },
         { status: 403 }
@@ -272,6 +263,16 @@ export async function POST(request) {
         id: customerId,
         companyTypes: { has: "CUSTOMER" },
         isActive: true,
+        ...(user.role === "SALES_EXECUTIVE"
+          ? {
+              salesExecutiveAssignments: {
+                some: {
+                  salesExecutiveId: user.id,
+                  unassignedAt: null,
+                },
+              },
+            }
+          : {}),
       },
       select: {
         id: true,
@@ -280,8 +281,13 @@ export async function POST(request) {
 
     if (!company) {
       return NextResponse.json(
-        { message: "Customer does not exist or is inactive" },
-        { status: 400 }
+        {
+          message:
+            user.role === "SALES_EXECUTIVE"
+              ? "Customer does not exist, is inactive, or is not assigned to you"
+              : "Customer does not exist or is inactive",
+        },
+        { status: user.role === "SALES_EXECUTIVE" ? 403 : 400 }
       );
     }
 
@@ -307,7 +313,7 @@ export async function POST(request) {
       data: {
         companyId: customerId,
         contactId: contactId || null,
-        createdById: session.user.id,
+        createdById: user.id,
         activityType,
         subject,
         activityDate,

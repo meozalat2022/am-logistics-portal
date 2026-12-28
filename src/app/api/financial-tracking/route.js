@@ -1,8 +1,7 @@
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
+import { NextResponse, connection } from "next/server";
 import { Prisma } from "@/generated/prisma/client";
-import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { requireApiUser } from "@/lib/apiAuth";
 
 const allowedRoles = [
   "SUPER_ADMIN",
@@ -163,27 +162,21 @@ function compareValues(a, b, direction) {
 
 
 export async function GET(request) {
-  // Authentication must remain outside try/catch.
-  const session = await getServerSession(authOptions);
-
-  if (!session?.user) {
-    return NextResponse.json(
-      { message: "Unauthorized." },
-      { status: 401 }
-    );
-  }
-
-  if (!allowedRoles.includes(session.user.role)) {
-    return NextResponse.json(
-      {
-        message:
-          "You do not have permission to access Financial Tracking.",
-      },
-      { status: 403 }
-    );
-  }
+  await connection();
 
   try {
+    const { user, response } = await requireApiUser();
+    if (response) return response;
+
+    if (!allowedRoles.includes(user.role)) {
+      return NextResponse.json(
+        {
+          message:
+            "You do not have permission to access Financial Tracking.",
+        },
+        { status: 403 }
+      );
+    }
     const { searchParams } = new URL(request.url);
 
     const search = (searchParams.get("search") || "").trim();

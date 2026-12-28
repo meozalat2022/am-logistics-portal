@@ -1,8 +1,9 @@
 
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+
+import { NextResponse, connection } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireApiUser } from "@/lib/apiAuth";
+
 
 const viewRoles = [
   "SUPER_ADMIN",
@@ -252,20 +253,18 @@ function prepareShipments(shipments) {
   return prepared;
 }
 
-async function authorize() {
-  const session = await getServerSession(authOptions);
 
-  if (!session?.user) {
+async function authorize() {
+  const { user, response } = await requireApiUser();
+
+  if (response) {
     return {
       authorized: false,
-      response: NextResponse.json(
-        { message: "Unauthorized" },
-        { status: 401 }
-      ),
+      response,
     };
   }
 
-  if (!viewRoles.includes(session.user.role)) {
+  if (!viewRoles.includes(user.role)) {
     return {
       authorized: false,
       response: NextResponse.json(
@@ -277,14 +276,16 @@ async function authorize() {
 
   return {
     authorized: true,
-    session,
+    user,
   };
 }
 
 
+
 // GET: List RFQs
 export async function GET(request) {
-  try {
+   await connection();
+    try {
     const auth = await authorize();
 
     if (!auth.authorized) {
@@ -317,10 +318,10 @@ export async function GET(request) {
 
     // Base visibility scope: independent of search, filters and pagination.
     const visibilityWhere = {
-      ...(auth.session.user.role === "SALES_EXECUTIVE"
-        ? { createdById: auth.session.user.id }
-        : {}),
-    };
+  ...(auth.user.role === "SALES_EXECUTIVE"
+    ? { createdById: auth.user.id }
+    : {}),
+};
 
     // Table filters: applied only to the paginated RFQ list.
     const where = {
@@ -488,6 +489,7 @@ export async function GET(request) {
 
 // POST: Create a draft RFQ
 export async function POST(request) {
+    await connection();
   try {
     const auth = await authorize();
 
@@ -530,6 +532,16 @@ export async function POST(request) {
         id: companyId,
         companyTypes: { has: "CUSTOMER" },
         isActive: true,
+        ...(auth.user.role === "SALES_EXECUTIVE"
+          ? {
+              salesExecutiveAssignments: {
+                some: {
+                  salesExecutiveId: auth.user.id,
+                  unassignedAt: null,
+                },
+              },
+            }
+          : {}),
       },
       select: {
         id: true,
@@ -569,7 +581,7 @@ export async function POST(request) {
         data: {
           companyId,
           contactId,
-          createdById: auth.session.user.id,
+          createdById: auth.user.id,
           status: "DRAFT",
           subject,
           customerReference,
@@ -619,7 +631,7 @@ export async function POST(request) {
           oldStatus: null,
           newStatus: "DRAFT",
           comments: "RFQ draft created.",
-          changedById: auth.session.user.id,
+          changedById: auth.user.id,
         },
       });
 

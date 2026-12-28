@@ -1,7 +1,6 @@
 
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { NextResponse, connection } from "next/server";
+import { requireApiUser } from "@/lib/apiAuth";
 import { prisma } from "@/lib/prisma";
 
 const ISSUE_ROLES = ["SUPER_ADMIN", "OPERATIONS_SPECIALIST"];
@@ -119,17 +118,14 @@ function serializeQuotation(quotation, issuedAt, validUntil) {
 }
 
 export async function POST(request, { params }) {
+    await connection();
+
     try {
-        const session = await getServerSession(authOptions);
+        const { user, response } = await requireApiUser();
 
-        if (!session?.user) {
-            return NextResponse.json(
-                { message: "Unauthorized" },
-                { status: 401 }
-            );
-        }
+        if (response) return response;
 
-        if (!ISSUE_ROLES.includes(session.user.role)) {
+        if (!ISSUE_ROLES.includes(user.role)) {
             return NextResponse.json(
                 { message: "You do not have permission to issue quotations." },
                 { status: 403 }
@@ -300,7 +296,7 @@ if (quotation.rfqId) {
                         salCaseId: salCase.id,
                         eventType: "QUOTATION_DELIVERED",
                         eventAt: issuedAt,
-                        actorId: session.user.id,
+                        actorId: user.id,
                         notes:
                             "SLA case completed when the linked quotation was successfully issued.",
                         details: {

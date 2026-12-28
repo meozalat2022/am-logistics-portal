@@ -1,9 +1,9 @@
 
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+
+import { NextResponse, connection } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { uploadRFQDocument } from "@/lib/rfqStorage";
+import { requireApiUser } from "@/lib/apiAuth";
+import { uploadRFQDocument, deleteRFQDocument } from "@/lib/rfqStorage";
 
 const ALLOWED_ROLES = [
   "SUPER_ADMIN",
@@ -71,21 +71,26 @@ const MIME_TYPES_BY_EXTENSION = {
 };
 
 export async function POST(request, { params }) {
-  request.headers.get("cookie");
 
   let uploadedStoragePath = null;
+  await connection();
 
   try {
-    const session = await getServerSession(authOptions);
 
-    if (!session?.user?.id) {
-      return NextResponse.json(
-        { error: "Unauthorized." },
-        { status: 401 }
-      );
-    }
+const { user, response } = await requireApiUser();
 
-    if (!ALLOWED_ROLES.includes(session.user.role)) {
+if (response) {
+  return response;
+}
+
+if (!ALLOWED_ROLES.includes(user.role)) {
+  return NextResponse.json(
+    { error: "You do not have permission to upload RFQ documents." },
+    { status: 403 }
+  );
+}
+
+    if (!ALLOWED_ROLES.includes(user.role)) {
       return NextResponse.json(
         { error: "You do not have permission to upload RFQ documents." },
         { status: 403 }
@@ -123,7 +128,7 @@ export async function POST(request, { params }) {
 
     if (
       !isOperationsUser &&
-      rfq.createdById !== session.user.id
+      rfq.createdById !== user.id
     ) {
       return NextResponse.json(
         { error: "You do not have access to this RFQ." },
@@ -319,7 +324,7 @@ export async function POST(request, { params }) {
         storagePath: uploadedFile.storagePath,
         mimeType: uploadedFile.mimeType,
         sizeBytes: BigInt(uploadedFile.sizeBytes),
-        uploadedById: session.user.id,
+        uploadedById: user.id,
       },
       select: {
         id: true,
@@ -350,12 +355,8 @@ export async function POST(request, { params }) {
   } catch (error) {
     if (uploadedStoragePath) {
       try {
-        const { deleteRFQDocument } = await import(
-          "@/lib/rfqStorage"
-        );
-
-        await deleteRFQDocument(uploadedStoragePath);
-      } catch (cleanupError) {
+  await deleteRFQDocument(uploadedStoragePath);
+} catch (cleanupError) {
         console.error(
           "RFQ document cleanup failed:",
           cleanupError

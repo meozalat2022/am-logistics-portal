@@ -1,23 +1,23 @@
-
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { NextResponse, connection } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireApiUser } from "@/lib/apiAuth";
 
 const allowedRoles = ["SUPER_ADMIN", "OPERATIONS_SPECIALIST"];
 
 export async function POST(request) {
-  try {
-    const session = await getServerSession(authOptions);
+  await connection();
 
-    if (!session?.user) {
+  try {
+    const { user, response } = await requireApiUser();
+
+    if (response) {
       return NextResponse.json(
         { message: "Unauthorized" },
         { status: 401 }
       );
     }
 
-    if (!allowedRoles.includes(session.user.role)) {
+    if (!allowedRoles.includes(user.role)) {
       return NextResponse.json(
         {
           message:
